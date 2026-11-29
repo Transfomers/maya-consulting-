@@ -3,15 +3,13 @@
 {% block title %}Planifier une Mission / Sortie VIP{% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="container-fluid px-2 px-sm-3 px-md-4 py-3 py-md-4">
     {% include 'admin/_subnav.html' %}
 
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            {% with redirect_target='bookings', is_modal_or_collapse=False %}
-                {% include 'admin/_mission_form.html' %}
-            {% endwith %}
-        </div>
+    <div class="mx-auto" style="max-width: 1000px;">
+        {% with redirect_target='bookings', is_modal_or_collapse=False %}
+            {% include 'admin/_mission_form.html' %}
+        {% endwith %}
     </div>
 </div>
 {% endblock %}
