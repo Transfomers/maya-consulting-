@@ -1781,12 +1781,100 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Start Real-Time Live Polling every 1.5 seconds
+    // Start Real-Time Live Polling every 1.5 seconds (active thread) & 3 seconds (all threads order + notifications)
     if (activeClientId) {
         pollMessages();
         pollInterval = setInterval(pollMessages, 1500);
     }
+    pollAllThreads(true);
+    setInterval(() => pollAllThreads(false), 3000);
 });
+
+const _knownThreadTimestamps = {};
+const _knownThreadUnread = {};
+
+function showAdminChatToast(thread) {
+    let container = document.getElementById('adminChatToastHost');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'adminChatToastHost';
+        container.style.cssText = 'position:fixed; top:76px; right:20px; z-index:99999; display:flex; flex-direction:column; gap:8px; max-width:340px;';
+        document.body.appendChild(container);
+    }
+    const toast = document.createElement('a');
+    toast.href = `/admin/chats?client_id=${encodeURIComponent(thread.id)}`;
+    toast.style.cssText = 'display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; background:#0b0d12; color:#fff; border:1px solid rgba(226,7,19,0.45); border-left:4px solid #E20713; box-shadow:0 12px 30px rgba(0,0,0,0.28); text-decoration:none; font-size:0.84rem;';
+    toast.innerHTML = `
+        <div style="width:34px; height:34px; border-radius:50%; background:#E20713; color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <i class="bi bi-bell-fill"></i>
+        </div>
+        <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; color:#fff;" class="text-truncate">${escapeHtml(thread.clientName || 'Client VIP')}</div>
+            <div style="color:#cbd5e1; font-size:0.76rem;" class="text-truncate">${escapeHtml(thread.lastMessage || 'Nouveau message')}</div>
+        </div>
+    `;
+    container.prepend(toast);
+    setTimeout(() => { toast.remove(); }, 6000);
+}
+
+async function pollAllThreads(isInit = false) {
+    try {
+        const res = await fetch('/admin/chats/poll-threads');
+        if (!res.ok) return;
+        const data = await res.json();
+        const threads = Array.isArray(data?.threads) ? data.threads : [];
+        const listEl = document.getElementById('chatThreadList') || document.querySelector('.chat-thread-list');
+
+        threads.forEach((t, idx) => {
+            const tid = String(t.id);
+            const prevTs = _knownThreadTimestamps[tid];
+            const prevUnread = _knownThreadUnread[tid] || 0;
+            const isNewIncoming = !isInit && prevTs !== undefined && t.lastMessageAt && t.lastMessageAt > prevTs && t.lastSender === 'client';
+            const unreadIncreased = !isInit && (t.unreadAdmin || 0) > prevUnread;
+
+            _knownThreadTimestamps[tid] = t.lastMessageAt || '';
+            _knownThreadUnread[tid] = t.unreadAdmin || 0;
+
+            if ((isNewIncoming || unreadIncreased) && String(tid) !== String(activeClientId)) {
+                if (typeof playNotificationSound === 'function') playNotificationSound();
+                showAdminChatToast(t);
+            }
+
+            if (listEl) {
+                const row = listEl.querySelector(`.chat-thread-item[data-thread-id="${CSS.escape(tid)}"]`);
+                if (row) {
+                    const previewEl = row.querySelector('.chat-thread-preview');
+                    const timeEl = row.querySelector('.chat-thread-time');
+                    const bottomEl = row.querySelector('.chat-thread-bottom');
+                    if (previewEl && t.lastMessage) previewEl.textContent = t.lastMessage;
+                    if (timeEl && t.lastMessageAt) timeEl.textContent = String(t.lastMessageAt).slice(11, 16);
+                    if (bottomEl) {
+                        const existingBadge = bottomEl.querySelector('.thread-unread-badge');
+                        const existingTick = bottomEl.querySelector('.chat-read-tick');
+                        if (t.unreadAdmin > 0 && String(tid) !== String(activeClientId)) {
+                            if (existingTick) existingTick.remove();
+                            if (existingBadge) {
+                                existingBadge.textContent = t.unreadAdmin;
+                            } else {
+                                const b = document.createElement('span');
+                                b.className = 'chat-unread-badge thread-unread-badge';
+                                b.textContent = t.unreadAdmin;
+                                bottomEl.appendChild(b);
+                            }
+                        } else if (existingBadge) {
+                            existingBadge.remove();
+                        }
+                    }
+                    // Keep DOM order strictly matched to sorted newest-first array
+                    const targetChild = listEl.children[idx];
+                    if (targetChild !== row) {
+                        listEl.insertBefore(row, targetChild || null);
+                    }
+                }
+            }
+        });
+    } catch (_) {}
+}
 
 // Real-Time Poller
 function updateLiveLocation(live) {

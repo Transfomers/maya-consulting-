@@ -6998,6 +6998,17 @@ def chats():
     for th in chat_threads:
         th['messages'] = [m for m in (th.get('messages') or []) if not str(m.get('id') or '').startswith('msg-welcome')]
         _enrich_chat_profile(th, customers, visitor_profiles)
+        if th['messages']:
+            last_m = th['messages'][-1]
+            if last_m.get('timestamp') and (not th.get('lastMessageAt') or str(last_m.get('timestamp')) > str(th.get('lastMessageAt'))):
+                th['lastMessageAt'] = last_m.get('timestamp')
+                th['lastMessage'] = last_m.get('text') or th.get('lastMessage') or ''
+
+    # Always sort conversations with the most recent message at the very top
+    chat_threads.sort(
+        key=lambda t: str(t.get('lastMessageAt') or (t['messages'][-1].get('timestamp') if t.get('messages') else '') or t.get('createdAt') or ''),
+        reverse=True,
+    )
 
     # Conversations centralisées : un administrateur ne voit que celles qu'il a le droit de voir
     from app.models import Conversation as _Conv
@@ -7036,6 +7047,56 @@ def chats():
     return render_template('admin/chats.html', chat_threads=chat_threads, active_chat=active_chat,
                            available_buses=available_buses, conv_map=conv_map, active_conv=active_conv,
                            live_location=live_location)
+
+
+@admin.route('/admin/chats/poll-threads')
+@login_required
+@admin_required
+def poll_chat_threads():
+    import json as _json
+    db_path = current_app.config['EXPRESS_DB_JSON']
+    chat_threads = []
+    customers = []
+    visitor_profiles = []
+    if os.path.exists(db_path):
+        try:
+            with open(db_path, 'r', encoding='utf-8') as f:
+                exp_db = _json.load(f)
+            chat_threads = exp_db.get('chats', [])
+            customers = exp_db.get('customers', [])
+            visitor_profiles = exp_db.get('visitorProfiles', [])
+        except Exception:
+            pass
+
+    from app.models import Conversation as _Conv
+    valid = []
+    for th in chat_threads:
+        if th.get('mergedInto'):
+            continue
+        msgs = [m for m in (th.get('messages') or []) if not str(m.get('id') or '').startswith('msg-welcome')]
+        if not any(m.get('sender') == 'client' for m in msgs):
+            continue
+        _enrich_chat_profile(th, customers, visitor_profiles)
+        last_m = msgs[-1] if msgs else {}
+        last_ts = str(th.get('lastMessageAt') or last_m.get('timestamp') or th.get('createdAt') or '')
+        if last_m.get('timestamp') and str(last_m.get('timestamp')) > last_ts:
+            last_ts = str(last_m.get('timestamp'))
+        valid.append({
+            'id': th.get('id') or th.get('clientId'),
+            'clientId': th.get('clientId') or th.get('id'),
+            'clientName': th.get('clientName') or 'Client VIP',
+            'clientAvatar': th.get('clientAvatar') or '',
+            'lastMessage': (last_m.get('text') if last_m else th.get('lastMessage')) or '',
+            'lastSender': last_m.get('sender') or 'client',
+            'lastMessageAt': last_ts,
+            'unreadAdmin': int(th.get('unreadAdmin') or 0),
+        })
+
+    conv_map = {c.thread_id: c for c in _Conv.query.filter(
+        _Conv.thread_id.in_([t['id'] for t in valid if t['id']])).all()} if valid else {}
+    valid = [t for t in valid if _can_access_thread(t['id'], conv_map.get(t['id']))]
+    valid.sort(key=lambda t: t['lastMessageAt'], reverse=True)
+    return jsonify({'threads': valid})
 
 
 def _can_access_thread(thread_id, conv=None):

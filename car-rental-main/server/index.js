@@ -3364,6 +3364,11 @@ app.post("/api/chats/:clientId/messages", (req, res) => {
         createdAt: now
       });
     }
+    // Always keep the most recently active conversation at the top of db.chats
+    if (chatIndex > 0) {
+      const moved = db.chats.splice(chatIndex, 1)[0];
+      db.chats.unshift(moved);
+    }
     db.chats[chatIndex] = chat;
   }
 
