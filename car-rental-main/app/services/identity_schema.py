@@ -13,6 +13,8 @@ NEW_COLUMNS = {
         ('phone_key', 'VARCHAR(12)'), ('last_seen_at', 'DATETIME'),
         ('account_status', 'VARCHAR(20)'), ('status_reason', 'VARCHAR(255)'), ('admin_modules', 'TEXT'),
         ('locked_until', 'DATETIME'), ('password_set_at', 'DATETIME'), ('must_change_password', 'BOOLEAN DEFAULT 0'), ('invited_by_id', 'INTEGER'),
+        ('is_promo_active', 'BOOLEAN DEFAULT 0'), ('promo_discount', 'INTEGER DEFAULT 0'),
+        ('promo_label', 'VARCHAR(120)'), ('promo_expires_at', 'DATETIME'),
     ],
     'audit_log': [
         ('actor_name', 'VARCHAR(120)'), ('actor_role', 'VARCHAR(30)'), ('category', 'VARCHAR(30)'),

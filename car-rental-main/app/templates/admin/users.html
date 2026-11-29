@@ -118,20 +118,21 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
+            {% set promo_clients_count = users|selectattr('is_promo_active')|list|length %}
             <div class="card border-0 shadow-xs h-100 p-3"
                 style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted fw-semibold"
-                        style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Programme
-                        Fidélité</span>
+                        style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Promos Clients
+                        Actives</span>
                     <div class="d-flex align-items-center justify-content-center rounded-3"
-                        style="width: 32px; height: 32px; background: #fffaeb; color: #b54708;">
-                        <i class="bi bi-star-fill fs-6"></i>
+                        style="width: 32px; height: 32px; background: #fef2f2; color: #E20713;">
+                        <i class="bi bi-percent fs-6"></i>
                     </div>
                 </div>
                 <div class="d-flex align-items-baseline gap-2">
-                    <h3 class="fw-bold mb-0 text-warning" style="font-size: 1.45rem;">Gold VIP</h3>
-                    <span class="badge bg-warning-soft text-warning" style="font-size: 0.7rem;">Privilège</span>
+                    <h3 class="fw-bold mb-0 text-danger" style="font-size: 1.45rem;">{{ promo_clients_count }}</h3>
+                    <span class="badge bg-danger-subtle text-danger" style="font-size: 0.7rem;">Promo VIP</span>
                 </div>
             </div>
         </div>
@@ -165,9 +166,10 @@
                         <th style="width: 19%;">Name (Nom &amp; Prénom)</th>
                         <th style="width: 16%;">Number (Téléphone)</th>
                         <th style="width: 22%;">Location (Localisation)</th>
-                        <th style="width: 16%;">Email</th>
-                        <th style="width: 10%;">Date Visite</th>
-                        <th class="text-end pe-3" style="width: 6%;">Actions</th>
+                        <th style="width: 14%;">Email</th>
+                        <th style="width: 12%;">Promo VIP</th>
+                        <th style="width: 9%;">Date Visite</th>
+                        <th class="text-end pe-3" style="width: 7%;">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="usersTableBody">
@@ -220,6 +222,27 @@
                         <td class="small" style="color: #475467;">
                             {{ user.email }}
                         </td>
+                        <td>
+                            {% if user.is_promo_active %}
+                            <div class="d-flex flex-column gap-1 align-items-start">
+                                <span class="badge bg-danger text-white fw-semibold" style="font-size: 0.72rem;">
+                                    <i class="bi bi-tag-fill me-1"></i>-{{ user.promo_discount or 10 }}% {{ user.promo_label or 'Promo VIP' }}
+                                </span>
+                                {% if user.promo_expires_at %}
+                                <small class="text-muted" style="font-size: 0.68rem;">Jusqu'au {{ user.promo_expires_at.strftime('%d/%m/%Y') }}</small>
+                                {% endif %}
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.68rem;"
+                                    onclick="openClientPromoModal('{{ user.id }}', '{{ display_name|e }}', true, '{{ user.promo_discount or 10 }}', '{{ (user.promo_label or '')|e }}', '{{ user.promo_expires_at.strftime('%Y-%m-%d') if user.promo_expires_at else '' }}')">
+                                    Gérer promo
+                                </button>
+                            </div>
+                            {% else %}
+                            <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2" style="font-size: 0.72rem;"
+                                onclick="openClientPromoModal('{{ user.id }}', '{{ display_name|e }}', false, '10', '', '')">
+                                <i class="bi bi-percent me-1 text-danger"></i>Activer Promo
+                            </button>
+                            {% endif %}
+                        </td>
                         <td class="small" style="color: #475467;">
                             {{ user.created_at.strftime('%d/%m/%Y') if user.created_at else '23/11/2026' }}
                         </td>
@@ -247,7 +270,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="7" class="text-center py-5 text-muted">
+                        <td colspan="8" class="text-center py-5 text-muted">
                             <i class="bi bi-people fs-1 d-block mb-3 text-secondary"></i>
                             Aucun compte client ou visiteur trouvé.
                         </td>
@@ -255,6 +278,55 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Modal: Activer / Gérer Promo VIP sur Client -->
+    <div class="modal fade" id="clientPromoModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+                <div class="modal-header border-0 text-white" style="background: #0B0D12; border-radius: 16px 16px 0 0;">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-percent text-danger me-2"></i>Promo Client VIP</h5>
+                        <small class="text-white-50" id="promoModalClientName">Client</small>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <form id="clientPromoForm" method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" id="promoFormAction" value="activate">
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-uppercase text-muted">Réduction rapide (%)</label>
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                {% for pct in [5, 10, 15, 20, 25] %}
+                                <button type="button" class="btn btn-sm btn-outline-dark" onclick="document.getElementById('promoDiscountInput').value='{{ pct }}'">-{{ pct }}%</button>
+                                {% endfor %}
+                            </div>
+                            <input type="number" name="promo_discount" id="promoDiscountInput" class="form-control fw-bold" min="1" max="90" value="10" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="promoLabelInput" class="form-label small fw-bold text-uppercase text-muted">Libellé de l'offre</label>
+                            <input type="text" name="promo_label" id="promoLabelInput" class="form-control" maxlength="120" placeholder="Ex : Promo Fidélité VIP, Offre Week-end...">
+                        </div>
+                        <div class="mb-0">
+                            <label for="promoExpiresInput" class="form-label small fw-bold text-uppercase text-muted">Date d'expiration (optionnel)</label>
+                            <input type="date" name="promo_expires_at" id="promoExpiresInput" class="form-control">
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 px-4 pb-4 pt-0 d-flex justify-content-between">
+                        <button type="button" id="promoDeactivateBtn" class="btn btn-outline-danger d-none" onclick="document.getElementById('promoFormAction').value='deactivate'; document.getElementById('clientPromoForm').submit();">
+                            <i class="bi bi-x-circle me-1"></i>Désactiver
+                        </button>
+                        <div class="d-flex gap-2 ms-auto">
+                            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Annuler</button>
+                            <button type="submit" class="btn btn-primary fw-semibold" onclick="document.getElementById('promoFormAction').value='activate';">
+                                <i class="bi bi-check2-circle me-1"></i>Activer la Promo
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -300,5 +372,23 @@ document.addEventListener('DOMContentLoaded', function() {
             topSearch.addEventListener('input', function () { filterRows(this.value); });
         }
     });
+
+    function openClientPromoModal(userId, clientName, isActive, discount, label, expiresAt) {
+        const form = document.getElementById('clientPromoForm');
+        form.action = `/admin/users/${encodeURIComponent(userId)}/toggle-promo`;
+        document.getElementById('promoModalClientName').textContent = clientName || 'Client VIP';
+        document.getElementById('promoDiscountInput').value = discount || '10';
+        document.getElementById('promoLabelInput').value = label || '';
+        document.getElementById('promoExpiresInput').value = expiresAt || '';
+        document.getElementById('promoFormAction').value = 'activate';
+        const deactBtn = document.getElementById('promoDeactivateBtn');
+        if (deactBtn) {
+            deactBtn.classList.toggle('d-none', !isActive);
+        }
+        const modalEl = document.getElementById('clientPromoModal');
+        if (modalEl && window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    }
 </script>
 {% endblock %}

@@ -73,6 +73,36 @@
                             <label for="password" class="form-label">Nouveau Mot de Passe (laisser vide pour ne pas modifier)</label>
                             <input type="password" class="form-control" id="password" name="password" placeholder="Saisir un nouveau mot de passe sécurisé">
                         </div>
+
+                        <div class="col-12">
+                            <input type="hidden" name="promo_form_present" value="1">
+                            <div class="p-3 rounded-3 border" style="background:#fff5f5;border-color:rgba(226,7,19,0.22)!important;">
+                                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                    <div>
+                                        <strong class="text-dark"><i class="bi bi-percent text-danger me-1"></i>Promotion Client VIP</strong>
+                                        <div class="small text-muted">Activez une remise promotionnelle dédiée à ce client.</div>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="is_promo_active" name="is_promo_active" {{ 'checked' if user.is_promo_active }}>
+                                        <label class="form-check-label fw-semibold small" for="is_promo_active">Promo active</label>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-4">
+                                        <label for="promo_discount" class="form-label small fw-semibold">Réduction (%)</label>
+                                        <input type="number" class="form-control form-control-sm" id="promo_discount" name="promo_discount" min="0" max="90" value="{{ user.promo_discount or 10 }}">
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="promo_label" class="form-label small fw-semibold">Libellé</label>
+                                        <input type="text" class="form-control form-control-sm" id="promo_label" name="promo_label" maxlength="120" value="{{ user.promo_label or '' }}" placeholder="Ex : Promo VIP -10%">
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="promo_expires_at" class="form-label small fw-semibold">Expire le (optionnel)</label>
+                                        <input type="date" class="form-control form-control-sm" id="promo_expires_at" name="promo_expires_at" value="{{ user.promo_expires_at.strftime('%Y-%m-%d') if user.promo_expires_at else '' }}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">

@@ -1397,9 +1397,28 @@ def dashboard():
         movements.append({'kind': 'pickup', 'at': t.departure_time, 'trip': t})
     for t in open_trips.filter(Trip.arrival_time.between(now, horizon)).order_by(Trip.arrival_time).limit(15):
         movements.append({'kind': 'return', 'at': t.arrival_time, 'trip': t})
-    overdue_trips = open_trips.filter(Trip.arrival_time < now).order_by(Trip.arrival_time).limit(10).all()
+    overdue_trips = open_trips.filter(Trip.arrival_time < now).order_by(Trip.arrival_time).limit(50).all()
+    overdue_details = []
     for t in overdue_trips:
         movements.append({'kind': 'overdue', 'at': t.arrival_time, 'trip': t})
+        delta = now - t.arrival_time
+        total_hours = max(1, int(delta.total_seconds() // 3600))
+        days_over = total_hours // 24
+        rem_hours = total_hours % 24
+        delay_label = f"{days_over}j {rem_hours}h" if days_over else f"{rem_hours}h"
+        client_phone = ''
+        try:
+            first_bk = next((b for b in (t.bookings or []) if not b.is_deleted and b.status != 'cancelled'), None)
+            if first_bk:
+                client_phone = getattr(first_bk, 'passenger_phone', '') or (first_bk.user.phone if first_bk.user else '') or ''
+        except Exception:
+            pass
+        overdue_details.append({
+            'trip': t,
+            'client': _trip_client_label(t),
+            'client_phone': client_phone,
+            'delay_label': delay_label,
+        })
     kind_order = {'overdue': 0, 'pickup': 1, 'return': 1}
     movements.sort(key=lambda m: (kind_order[m['kind']], m['at']))
     for m in movements:
@@ -1466,6 +1485,7 @@ def dashboard():
                            fleet=fleet,
                            movements=movements,
                            overdue_count=len(overdue_trips),
+                           overdue_details=overdue_details,
                            chart_labels=chart_labels,
                            chart_bookings=chart_bookings,
                            chart_revenue=chart_revenue,
@@ -2207,7 +2227,24 @@ def edit_user(id):
                 flash('Le mot de passe doit contenir au moins 8 caractères, 1 minuscule, 1 chiffre et 1 caractère spécial.', 'danger')
                 return redirect(url_for('admin.edit_user', id=id))
             user.set_password(password)
-            
+
+        # Client Promo VIP settings
+        if 'promo_form_present' in request.form:
+            user.is_promo_active = ('is_promo_active' in request.form)
+            disc_val = request.form.get('promo_discount', type=int) or 0
+            user.promo_discount = max(0, min(90, disc_val)) if user.is_promo_active else 0
+            label_val = (request.form.get('promo_label') or '').strip()[:120]
+            user.promo_label = (label_val or f"Promo VIP -{user.promo_discount}%") if user.is_promo_active else None
+            exp_raw = (request.form.get('promo_expires_at') or '').strip()
+            if user.is_promo_active and exp_raw:
+                try:
+                    user.promo_expires_at = datetime.strptime(exp_raw[:10], '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+                except ValueError:
+                    user.promo_expires_at = None
+            else:
+                user.promo_expires_at = None
+            _sync_client_promo_to_db_json(user)
+
         db.session.commit()
         log_audit("CLIENT_EDITED", "User", user.id, f"Edited client user details: {user.username}")
         flash('Compte client modifié avec succès !', 'success')
@@ -7644,4 +7681,186 @@ def clear_admin_chat_thread(client_id):
             return jsonify({'error': 'Conversation introuvable'}), 404
         except Exception as e:
             return jsonify({'error': str(e)}), 500
-    return jsonify({'error': 'Base introuvable'}), 500 
+    return jsonify({'error': 'Base introuvable'}), 500
+
+
+# ==============================================================================
+# OVERDUE VEHICLE RETURNS MANAGEMENT (Dashboard & Missions)
+# ==============================================================================
+@admin.route('/admin/trips/<int:trip_id>/mark-returned', methods=['POST'])
+@login_required
+@admin_required
+def mark_trip_returned(trip_id):
+    trip = Trip.query.filter_by(id=trip_id, is_deleted=False).first_or_404()
+    if current_user.role != 'super_admin' and trip.route and trip.route.agency_id != current_user.agency_id:
+        flash("Accès refusé à cette mission.", "danger")
+        return redirect(url_for('admin.dashboard'))
+
+    trip.status = 'completed'
+    if trip.bus and trip.bus.status != 'maintenance':
+        trip.bus.status = 'available'
+
+    car_label = f"{trip.bus.brand or ''} {trip.bus.model or ''} ({trip.bus.bus_number})".strip() if trip.bus else f"Mission #{trip.id}"
+    client_label = _trip_client_label(trip) or 'Client'
+    now_str = datetime.now().strftime("%d/%m/%Y à %H:%M")
+
+    db.session.commit()
+    log_audit("VEHICLE_RETURNED", "Trip", trip.id, f"Véhicule restitué: {car_label} — Client: {client_label}")
+    try:
+        trigger_notification(
+            title=f"Restitution validée : {car_label}",
+            message=f"Le véhicule {car_label} ({client_label}) a été marqué comme restitué le {now_str} par {current_user.real_name or current_user.username}.",
+            category="booking",
+            agency_id=trip.route.agency_id if trip.route else current_user.agency_id,
+        )
+    except Exception:
+        pass
+    flash(f"Restitution validée pour {car_label} ({client_label}). Le véhicule est désormais disponible.", "success")
+    return redirect(request.referrer or url_for('admin.dashboard'))
+
+
+@admin.route('/admin/trips/<int:trip_id>/extend-return', methods=['POST'])
+@login_required
+@admin_required
+def extend_trip_return(trip_id):
+    trip = Trip.query.filter_by(id=trip_id, is_deleted=False).first_or_404()
+    if current_user.role != 'super_admin' and trip.route and trip.route.agency_id != current_user.agency_id:
+        flash("Accès refusé à cette mission.", "danger")
+        return redirect(url_for('admin.dashboard'))
+
+    now = datetime.now()
+    new_arrival_str = (request.form.get('new_arrival_time') or '').strip()
+    extend_days = request.form.get('extend_days', type=int)
+
+    new_dt = None
+    if new_arrival_str:
+        for fmt in ('%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M', '%Y-%m-%d'):
+            try:
+                new_dt = datetime.strptime(new_arrival_str[:16], fmt)
+                break
+            except ValueError:
+                continue
+    elif extend_days and extend_days > 0:
+        base_dt = max(now, trip.arrival_time) if trip.arrival_time else now
+        new_dt = base_dt + timedelta(days=min(extend_days, 90))
+
+    if not new_dt:
+        flash("Veuillez choisir une nouvelle date de restitution valide.", "danger")
+        return redirect(request.referrer or url_for('admin.dashboard'))
+
+    if trip.departure_time and new_dt <= trip.departure_time:
+        flash("La nouvelle date de restitution doit être postérieure au départ.", "danger")
+        return redirect(request.referrer or url_for('admin.dashboard'))
+
+    old_str = trip.arrival_time.strftime('%d/%m/%Y %H:%M') if trip.arrival_time else '—'
+    trip.arrival_time = new_dt
+    db.session.commit()
+    car_label = f"{trip.bus.brand or ''} {trip.bus.model or ''} ({trip.bus.bus_number})".strip() if trip.bus else f"Mission #{trip.id}"
+    log_audit("TRIP_EXTENDED", "Trip", trip.id, f"Restitution prolongée ({car_label}): {old_str} -> {new_dt.strftime('%d/%m/%Y %H:%M')}")
+    flash(f"Restitution prolongée pour {car_label} jusqu'au {new_dt.strftime('%d/%m/%Y à %H:%M')}.", "success")
+    return redirect(request.referrer or url_for('admin.dashboard'))
+
+
+# ==============================================================================
+# ADMIN CLIENT PROMO ACTIVATION
+# ==============================================================================
+def _sync_client_promo_to_db_json(user):
+    """Synchronise le statut Promo VIP d'un client vers Express db.json (customers)."""
+    import json as _json
+    db_path = current_app.config.get('EXPRESS_DB_JSON')
+    if not db_path or not os.path.exists(db_path):
+        return
+    try:
+        with open(db_path, 'r', encoding='utf-8') as f:
+            exp_db = _json.load(f)
+        customers = exp_db.setdefault('customers', [])
+        u_email = (user.email or '').strip().lower()
+        u_phone_digits = ''.join(ch for ch in (user.phone or '') if ch.isdigit())
+        u_phone_tail = u_phone_digits[-8:] if len(u_phone_digits) >= 8 else ''
+        u_acct = (user.external_account or user.username or '').strip().lower()
+
+        matched = None
+        for c in customers:
+            c_email = str(c.get('email') or '').strip().lower()
+            c_acct = str(c.get('accountNumber') or c.get('id') or '').strip().lower()
+            c_digits = ''.join(ch for ch in str(c.get('phone') or '') if ch.isdigit())
+            c_tail = c_digits[-8:] if len(c_digits) >= 8 else ''
+            if (u_acct and c_acct == u_acct) or (u_email and c_email == u_email) or (u_phone_tail and c_tail == u_phone_tail):
+                matched = c
+                break
+
+        promo_payload = {
+            'isPromoActive': bool(user.is_promo_active),
+            'promoDiscount': int(user.promo_discount or 0) if user.is_promo_active else 0,
+            'promoLabel': (user.promo_label or '') if user.is_promo_active else '',
+            'promoExpiresAt': user.promo_expires_at.isoformat() if (user.is_promo_active and user.promo_expires_at) else None,
+        }
+        if matched is not None:
+            matched.update(promo_payload)
+            if user.is_promo_active:
+                matched['tier'] = f"Promo VIP -{promo_payload['promoDiscount']}%" if promo_payload['promoDiscount'] else 'Promo VIP'
+            elif str(matched.get('tier') or '').startswith('Promo VIP'):
+                matched['tier'] = 'Bronze VIP'
+            matched['updatedAt'] = datetime.utcnow().isoformat() + 'Z'
+        else:
+            customers.insert(0, {
+                'id': f"CUST-{user.id}",
+                'accountNumber': user.external_account or user.client_code or user.username,
+                'name': user.real_name or user.username,
+                'username': user.username,
+                'email': user.email or '',
+                'phone': user.phone or '',
+                'city': user.city or 'Yaoundé',
+                'status': 'Actif VIP',
+                'tier': f"Promo VIP -{promo_payload['promoDiscount']}%" if user.is_promo_active else 'Bronze VIP',
+                **promo_payload,
+                'createdAt': datetime.utcnow().isoformat() + 'Z',
+                'updatedAt': datetime.utcnow().isoformat() + 'Z',
+            })
+
+        with atomic_write(db_path) as f:
+            _json.dump(exp_db, f, indent=2, ensure_ascii=False)
+    except Exception as exc:
+        current_app.logger.warning(f"Error syncing client promo to db.json: {exc}")
+
+
+@admin.route('/admin/users/<int:id>/toggle-promo', methods=['POST'])
+@login_required
+@admin_required
+def toggle_client_promo(id):
+    user = User.query.filter_by(id=id, role='client', is_deleted=False).first_or_404()
+    action = (request.form.get('action') or 'activate').strip().lower()
+
+    if action == 'deactivate':
+        user.is_promo_active = False
+        user.promo_discount = 0
+        user.promo_label = None
+        user.promo_expires_at = None
+        db.session.commit()
+        _sync_client_promo_to_db_json(user)
+        log_audit("CLIENT_PROMO_DEACTIVATED", "User", user.id, f"Promo désactivée pour {user.real_name or user.username}")
+        flash(f"Promotion désactivée pour {user.real_name or user.username}.", "info")
+    else:
+        discount = request.form.get('promo_discount', type=int)
+        if discount is None or discount <= 0:
+            discount = 10
+        discount = max(1, min(90, discount))
+        label = (request.form.get('promo_label') or '').strip()[:120] or f"Promo VIP -{discount}%"
+        exp_raw = (request.form.get('promo_expires_at') or '').strip()
+        exp_dt = None
+        if exp_raw:
+            try:
+                exp_dt = datetime.strptime(exp_raw[:10], '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+            except ValueError:
+                exp_dt = None
+
+        user.is_promo_active = True
+        user.promo_discount = discount
+        user.promo_label = label
+        user.promo_expires_at = exp_dt
+        db.session.commit()
+        _sync_client_promo_to_db_json(user)
+        log_audit("CLIENT_PROMO_ACTIVATED", "User", user.id, f"Promo activée ({discount}% — {label}) pour {user.real_name or user.username}")
+        flash(f"Promo VIP (-{discount}% · {label}) activée pour {user.real_name or user.username} !", "success")
+
+    return redirect(request.referrer or url_for('admin.users'))

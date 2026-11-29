@@ -112,6 +112,10 @@ class User(UserMixin, db.Model):
     orange_number = db.Column(db.String(50), nullable=True)
     preferred_payment_method = db.Column(db.String(30), nullable=True)
     loyalty_points = db.Column(db.Integer, default=0)
+    is_promo_active = db.Column(db.Boolean, default=False)
+    promo_discount = db.Column(db.Integer, default=0)
+    promo_label = db.Column(db.String(120), nullable=True)
+    promo_expires_at = db.Column(db.DateTime, nullable=True)
     two_fa_enabled = db.Column(db.Boolean, default=False)
     last_login_ip = db.Column(db.String(45), nullable=True)
     
