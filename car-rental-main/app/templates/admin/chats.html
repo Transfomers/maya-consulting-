@@ -383,6 +383,37 @@
                 <button type="button" class="btn-close btn-sm" onclick="clearSelectedVehicle()" title="Retirer"></button>
             </div>
 
+            <!-- Quick Actions & Quick Replies Bar (Boutons rapides) -->
+            <div class="chat-quick-bar" id="chatQuickBar">
+                <div class="chat-quick-scroll" id="chatQuickPills">
+                    <a href="{{ url_for('admin.teller_book') }}" target="_blank" class="chat-quick-pill chat-quick-pill-action" title="Créer une réservation au Comptoir POS">
+                        <i class="bi bi-calendar-plus"></i><span>+ Réservation</span>
+                    </a>
+                    <a href="{{ url_for('invoices.index') }}" target="_blank" class="chat-quick-pill chat-quick-pill-action" title="Créer ou envoyer une facture PDF">
+                        <i class="bi bi-receipt"></i><span>+ Facture</span>
+                    </a>
+                    <a href="{{ url_for('contracts.index') }}" target="_blank" class="chat-quick-pill chat-quick-pill-action" title="Créer un contrat VIP">
+                        <i class="bi bi-file-earmark-plus"></i><span>+ Contrat</span>
+                    </a>
+                    <span class="chat-quick-sep" aria-hidden="true"></span>
+                    <button type="button" class="chat-quick-pill" onclick="insertQuickReply('Le véhicule est parfaitement disponible pour vos dates.')">✅ Disponible</button>
+                    <button type="button" class="chat-quick-pill" onclick="insertQuickReply('Le forfait VIP comprend un véhicule révisé, l\'assurance tous risques et l\'assistance 24/7.')">🚗 Assurance &amp; 24/7</button>
+                    <button type="button" class="chat-quick-pill" onclick="insertQuickReply('Je prépare immédiatement votre contrat et facture officielle 3M SERVICES.')">📄 Facture / Contrat</button>
+                    <button type="button" class="chat-quick-pill" onclick="insertQuickReply('Préférez-vous une prise en charge à l\'Aéroport de Yaoundé-Nsimalen ou à notre agence Tsinga (Face FECAFOOT) ?')">📍 Aéroport / Tsinga</button>
+                    <button type="button" class="chat-quick-pill" onclick="insertQuickReply('Vous pouvez régler par MTN Mobile Money, Orange Money, espèces au showroom ou virement bancaire.')">💳 Paiement</button>
+                    <span id="customQuickRepliesMount" class="d-inline-flex align-items-center gap-1.5"></span>
+                    <button type="button" class="chat-quick-pill chat-quick-pill-add" onclick="toggleQuickReplyCreator()" title="Créer un bouton de réponse rapide personnalisé">
+                        <i class="bi bi-plus-lg"></i><span>Créer rapide</span>
+                    </button>
+                </div>
+                <div class="chat-quick-creator d-none" id="chatQuickCreator">
+                    <input type="text" id="newQrLabel" class="form-control form-control-sm" placeholder="Libellé (ex: Tarif Prado)" style="max-width: 170px;">
+                    <input type="text" id="newQrText" class="form-control form-control-sm flex-grow-1" placeholder="Message rapide à insérer...">
+                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold" onclick="saveCustomQuickReply()" style="background:#E20713 !important; border-color:#E20713 !important;">Ajouter</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2" onclick="toggleQuickReplyCreator()">&times;</button>
+                </div>
+            </div>
+
             <!-- Bottom Composer Bar -->
             <div class="chat-composer-bar">
                 <form id="adminReplyForm" class="chat-composer-form">
@@ -1149,6 +1180,83 @@
     background: #f8fafc;
     border-top: 1px solid #eaecf0;
 }
+
+/* Quick Actions & Quick Replies Bar */
+.chat-quick-bar {
+    padding: 8px 16px;
+    background: #ffffff;
+    border-top: 1px solid #eaecf0;
+}
+.chat-quick-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+.chat-quick-scroll::-webkit-scrollbar { display: none; }
+.chat-quick-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+.chat-quick-pill:hover {
+    border-color: #E20713;
+    background: #fff5f5;
+    color: #E20713;
+}
+.chat-quick-pill-action {
+    background: #0b0d12;
+    border-color: #0b0d12;
+    color: #ffffff !important;
+}
+.chat-quick-pill-action:hover {
+    background: #E20713;
+    border-color: #E20713;
+    color: #ffffff !important;
+}
+.chat-quick-pill-add {
+    border-style: dashed;
+    border-color: #E20713;
+    color: #E20713;
+    background: #ffffff;
+}
+.chat-quick-sep {
+    width: 1px;
+    height: 18px;
+    background: #e2e8f0;
+    flex-shrink: 0;
+    margin: 0 2px;
+}
+.chat-quick-creator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+}
+.chat-quick-del {
+    margin-left: 4px;
+    color: #94a3b8;
+    font-weight: 700;
+    line-height: 1;
+}
+.chat-quick-del:hover { color: #E20713; }
 
 /* Composer Bar */
 .chat-composer-bar {
@@ -1964,6 +2072,67 @@ function insertQuickReply(text) {
         input.focus();
     }
 }
+
+const CUSTOM_QR_KEY = '3m_admin_custom_quick_replies_v1';
+function loadCustomQuickReplies() {
+    try {
+        const raw = localStorage.getItem(CUSTOM_QR_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+}
+function renderCustomQuickReplies() {
+    const mount = document.getElementById('customQuickRepliesMount');
+    if (!mount) return;
+    const list = loadCustomQuickReplies();
+    mount.innerHTML = '';
+    list.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chat-quick-pill';
+        btn.onclick = () => insertQuickReply(item.text);
+        const lbl = document.createElement('span');
+        lbl.textContent = item.label;
+        const del = document.createElement('span');
+        del.className = 'chat-quick-del';
+        del.textContent = '×';
+        del.title = 'Supprimer';
+        del.onclick = (e) => {
+            e.stopPropagation();
+            const cur = loadCustomQuickReplies();
+            cur.splice(idx, 1);
+            localStorage.setItem(CUSTOM_QR_KEY, JSON.stringify(cur));
+            renderCustomQuickReplies();
+        };
+        btn.appendChild(lbl);
+        btn.appendChild(del);
+        mount.appendChild(btn);
+    });
+}
+function toggleQuickReplyCreator() {
+    const box = document.getElementById('chatQuickCreator');
+    if (!box) return;
+    box.classList.toggle('d-none');
+    if (!box.classList.contains('d-none')) {
+        const inp = document.getElementById('newQrLabel');
+        if (inp) inp.focus();
+    }
+}
+function saveCustomQuickReply() {
+    const lblEl = document.getElementById('newQrLabel');
+    const txtEl = document.getElementById('newQrText');
+    const label = (lblEl?.value || '').trim();
+    const text = (txtEl?.value || '').trim();
+    if (!label || !text) return;
+    const list = loadCustomQuickReplies();
+    list.push({ label: label.slice(0, 32), text: text.slice(0, 400) });
+    localStorage.setItem(CUSTOM_QR_KEY, JSON.stringify(list.slice(-20)));
+    lblEl.value = '';
+    txtEl.value = '';
+    renderCustomQuickReplies();
+    toggleQuickReplyCreator();
+}
+document.addEventListener('DOMContentLoaded', renderCustomQuickReplies);
 
 function selectVehicle(id, name, price) {
     document.getElementById('attachedCarId').value = id;
