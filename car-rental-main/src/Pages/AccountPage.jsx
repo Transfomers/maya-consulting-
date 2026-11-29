@@ -343,11 +343,19 @@ function AccountPage() {
           ctx.drawImage(img, 0, 0, w, h);
           const compressed = canvas.toDataURL("image/jpeg", 0.82);
           setEditAvatar(compressed);
+          const synced = updateClientProfile({ avatar: compressed });
+          if (synced) setClient(synced);
         } catch (_) {
           setEditAvatar(reader.result);
+          const synced = updateClientProfile({ avatar: reader.result });
+          if (synced) setClient(synced);
         }
       };
-      img.onerror = () => setEditAvatar(reader.result);
+      img.onerror = () => {
+        setEditAvatar(reader.result);
+        const synced = updateClientProfile({ avatar: reader.result });
+        if (synced) setClient(synced);
+      };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
