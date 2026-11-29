@@ -2477,15 +2477,76 @@ function appendClientChatMessage(db, { clientId, guestId, name, phone, email, te
 function findChatIndex(db, rawId, hints = {}) {
   db.chats = db.chats || [];
   const chats = db.chats;
-  const ids = [rawId, normalizeChatId(rawId), hints.guestId, normalizeChatId(hints.guestId || "")]
-    .filter((x) => x && x !== "guest").map(String);
-  const owns = (c) => !c.mergedInto && (ids.includes(c.id) || ids.includes(c.clientId) || (c.aliases || []).some((a) => ids.includes(a)));
+  const ids = [rawId, normalizeChatId(rawId), hints.guestId, normalizeChatId(hints.guestId || ""), hints.visitorId]
+    .filter((x) => x && x !== "guest")
+    .map(String);
+
+  const normDigits = (p) => String(p || "").replace(/[^0-9]/g, "");
+  const matchEmails = new Set();
+  const matchPhones = new Set();
+  if (hints.email && String(hints.email).includes("@")) {
+    matchEmails.add(String(hints.email).trim().toLowerCase());
+  }
+  const hPhone = normDigits(hints.phone);
+  if (hPhone.length >= 8) matchPhones.add(hPhone.slice(-8));
+
+  // Also enrich email/phone from db.customers & already-matching threads so login/guest threads always unify
+  for (const cust of db.customers || []) {
+    if (!cust) continue;
+    const cIds = [cust.id, cust.accountNumber, cust.visitorId].filter(Boolean).map(String);
+    const cEm = String(cust.email || "").trim().toLowerCase();
+    const cGEm = String(cust.googleEmail || "").trim().toLowerCase();
+    const cPh = normDigits(cust.phone);
+    const hit =
+      cIds.some((x) => ids.includes(x) || ids.includes(normalizeChatId(x))) ||
+      (cEm && matchEmails.has(cEm)) ||
+      (cGEm && matchEmails.has(cGEm)) ||
+      (cPh.length >= 8 && matchPhones.has(cPh.slice(-8)));
+    if (hit) {
+      cIds.forEach((x) => {
+        if (!ids.includes(x)) ids.push(x);
+        const nx = normalizeChatId(x);
+        if (nx && nx !== "guest" && !ids.includes(nx)) ids.push(nx);
+      });
+      if (cEm) matchEmails.add(cEm);
+      if (cGEm) matchEmails.add(cGEm);
+      if (cPh.length >= 8) matchPhones.add(cPh.slice(-8));
+    }
+  }
+
+  // Follow mergedInto chains if caller still references an old merged guest ID
+  for (const c of chats) {
+    if (c.mergedInto && (ids.includes(c.id) || ids.includes(c.clientId))) {
+      if (!ids.includes(c.mergedInto)) ids.push(c.mergedInto);
+    }
+  }
+
+  const owns = (c) => {
+    if (c.mergedInto) return false;
+    if (
+      ids.includes(c.id) ||
+      ids.includes(c.clientId) ||
+      (c.visitorId && ids.includes(String(c.visitorId))) ||
+      (c.aliases || []).some((a) => ids.includes(String(a)))
+    ) {
+      return true;
+    }
+    const ce = String(c.clientEmail || "").trim().toLowerCase();
+    if (ce && matchEmails.has(ce)) return true;
+    const cp = normDigits(c.clientPhone);
+    if (cp.length >= 8 && matchPhones.has(cp.slice(-8))) return true;
+    return false;
+  };
+
   const matches = chats.map((c, i) => (owns(c) ? i : -1)).filter((i) => i !== -1);
   if (!matches.length) return { index: -1, changed: false };
 
-  // Conversation principale : celle de l'identifiant demandé, sinon la plus ancienne
+  // Prefer authenticated non-guest thread as canonical primary thread
+  const isGuestLike = (c) => /^(guest-|vis-)/i.test(String(c.clientId || c.id || ""));
   const primaryId = normalizeChatId(rawId);
-  let primary = matches.find((i) => chats[i].id === primaryId || chats[i].clientId === rawId);
+  let primary = matches.find((i) => !isGuestLike(chats[i]) && (chats[i].id === primaryId || chats[i].clientId === rawId));
+  if (primary === undefined) primary = matches.find((i) => !isGuestLike(chats[i]));
+  if (primary === undefined) primary = matches.find((i) => chats[i].id === primaryId || chats[i].clientId === rawId);
   if (primary === undefined) primary = matches[0];
   const target = chats[primary];
   let changed = false;
@@ -2493,9 +2554,26 @@ function findChatIndex(db, rawId, hints = {}) {
   for (const i of matches) {
     if (i === primary) continue;
     const other = chats[i];
-    target.messages = [...(target.messages || []), ...(other.messages || []).filter((m) => m.id !== "msg-welcome")]
-      .sort((x, y) => String(x.timestamp || "").localeCompare(String(y.timestamp || "")));
+    const seenMsgIds = new Set((target.messages || []).map((m) => m.id).filter(Boolean));
+    const mergedMsgs = [...(target.messages || [])];
+    for (const m of other.messages || []) {
+      if (!m || m.id === "msg-welcome") continue;
+      if (m.id && seenMsgIds.has(m.id)) continue;
+      if (m.id) seenMsgIds.add(m.id);
+      mergedMsgs.push(m);
+    }
+    target.messages = mergedMsgs.sort((x, y) => String(x.timestamp || "").localeCompare(String(y.timestamp || "")));
     target.unreadAdmin = (target.unreadAdmin || 0) + (other.unreadAdmin || 0);
+    target.unreadClient = (target.unreadClient || 0) + (other.unreadClient || 0);
+    if (!target.clientAvatar && other.clientAvatar) target.clientAvatar = other.clientAvatar;
+    if (!target.clientPhone && other.clientPhone) target.clientPhone = other.clientPhone;
+    if (!target.clientEmail && other.clientEmail) target.clientEmail = other.clientEmail;
+    if (!target.clientCity && other.clientCity) target.clientCity = other.clientCity;
+    if (!target.clientAddress && other.clientAddress) target.clientAddress = other.clientAddress;
+    if (!target.visitorId && other.visitorId) target.visitorId = other.visitorId;
+    if ((!target.clientName || /invit|vip 3m/i.test(target.clientName)) && other.clientName) {
+      target.clientName = other.clientName;
+    }
     target.aliases = [...(target.aliases || []), other.id, other.clientId, ...(other.aliases || [])];
     other.unreadAdmin = 0;
     other.unreadClient = 0;
@@ -2560,7 +2638,11 @@ app.get("/api/chats/:clientId", (req, res) => {
   const rawId = req.params.clientId;
   const cleanId = normalizeChatId(rawId);
 
-  const found = findChatIndex(db, rawId, { guestId: req.query.guestId });
+  const found = findChatIndex(db, rawId, {
+    guestId: req.query.guestId,
+    email: req.query.email,
+    phone: req.query.phone,
+  });
   let chat = found.index !== -1 ? db.chats[found.index] : undefined;
   if (found.changed) writeDb(db);
 
@@ -3214,7 +3296,11 @@ app.post("/api/chats/:clientId/messages", (req, res) => {
   const rawId = req.params.clientId;
   const cleanId = normalizeChatId(rawId);
 
-  let chatIndex = findChatIndex(db, rawId, { guestId: req.body.guestId }).index;
+  let chatIndex = findChatIndex(db, rawId, {
+    guestId: req.body.guestId,
+    email: clientEmail,
+    phone: clientPhone,
+  }).index;
 
   const isClient = sender !== "admin";
   const now = new Date().toISOString();
@@ -4299,26 +4385,14 @@ app.post("/api/visitors/link-account", (req, res) => {
     if (safeAvatar) customer.avatar = safeAvatar;
   }
 
-  // Merge any temporary guest chat started under visitorId into the authenticated client chat without duplicates
-  const guestChat = db.chats.find((c) => !c.mergedInto && (c.id === visitorId || c.clientId === visitorId));
-  let clientChat = db.chats.find(
-    (c) => !c.mergedInto && (c.id === targetClientId || c.clientId === targetClientId)
-  );
-  if (guestChat && guestChat !== clientChat) {
-    if (clientChat) {
-      const existingIds = new Set((clientChat.messages || []).map((m) => m.id));
-      (guestChat.messages || []).forEach((m) => {
-        if (!existingIds.has(m.id)) clientChat.messages.push(m);
-      });
-      clientChat.messages.sort((a, b) => String(a.timestamp || "").localeCompare(String(b.timestamp || "")));
-      guestChat.mergedInto = clientChat.id;
-    } else {
-      guestChat.id = targetClientId;
-      guestChat.clientId = targetClientId;
-      guestChat.visitorId = visitorId;
-      clientChat = guestChat;
-    }
-  }
+  // Merge any temporary guest/duplicate chats (by visitorId, email, or phone) into one canonical client thread
+  const merged = findChatIndex(db, targetClientId, {
+    guestId: visitorId,
+    visitorId,
+    email,
+    phone,
+  });
+  let clientChat = merged.index !== -1 ? db.chats[merged.index] : null;
   if (clientChat) {
     clientChat.visitorId = visitorId;
     clientChat.visitorState = "authenticated_client";
