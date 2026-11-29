@@ -2117,6 +2117,8 @@ app.put("/api/clients/orders/:id", (req, res) => {
       nextEndMs &&
       nextEndMs > Date.now() &&
       body.status === undefined;
+    const nextStatusStr = body.status !== undefined ? String(body.status).slice(0, 40) : cur.status;
+    const isNowCancelled = /annul|cancel/i.test(String(nextStatusStr || ""));
     db.bookings[idx] = {
       ...cur,
       ...(body.carName !== undefined ? { carName: String(body.carName).slice(0, 120) } : {}),
@@ -2126,8 +2128,9 @@ app.put("/api/clients/orders/:id", (req, res) => {
       ...(body.dropTime !== undefined ? { dropTime: nextDrop } : {}),
       ...(body.days !== undefined ? { days: Number(body.days) || 1 } : {}),
       ...(body.notes !== undefined ? { notes: String(body.notes).slice(0, 500) } : {}),
-      ...(body.status !== undefined ? { status: String(body.status).slice(0, 40) } : {}),
-      ...(wasExtended ? { status: "Confirmée", completionStatus: "extended", completionNotifiedAt: null } : {}),
+      ...(body.status !== undefined ? { status: nextStatusStr } : {}),
+      ...(isNowCancelled ? { completionStatus: "cancelled", cancelledAt: cur.cancelledAt || now } : {}),
+      ...(wasExtended && !isNowCancelled ? { status: "Confirmée", completionStatus: "extended", completionNotifiedAt: null } : {}),
       updatedAt: now
     };
   }

@@ -878,6 +878,7 @@ export const cancelClientOrder = (orderId) => {
   const updatedBooking = {
     ...store.bookings[idx],
     status: "Annulée",
+    completionStatus: "cancelled",
     cancelledAt: new Date().toISOString()
   };
   store.bookings[idx] = updatedBooking;
@@ -886,7 +887,7 @@ export const cancelClientOrder = (orderId) => {
     fetch(`${API_BASE}/clients/orders/${encodeURIComponent(orderId)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "Annulée" })
+      body: JSON.stringify({ status: "Annulée", completionStatus: "cancelled" })
     }).catch(() => {});
   } catch (e) {}
   return updatedBooking;

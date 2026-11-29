@@ -27,8 +27,23 @@ function markDismissed(orderId) {
   } catch (_) {}
 }
 
+function isCancelledOrFinished(order) {
+  if (!order) return true;
+  const st = String(order.status || "").toLowerCase();
+  const cs = String(order.completionStatus || "").toLowerCase();
+  return (
+    st.includes("annul") ||
+    st.includes("cancel") ||
+    st.includes("termin") ||
+    st.includes("complet") ||
+    cs === "cancelled" ||
+    cs === "canceled" ||
+    cs === "completed"
+  );
+}
+
 function isPendingCompletion(order) {
-  if (!order) return false;
+  if (!order || isCancelledOrFinished(order)) return false;
   const st = String(order.status || "").toLowerCase();
   return (
     st.includes("clôture") ||
@@ -86,6 +101,8 @@ function ReservationCompletionPopup() {
     const onOpenManual = (e) => {
       const detail = e?.detail || {};
       if (!detail.order) return;
+      const st = String(detail.order.status || "").toLowerCase();
+      if (st.includes("annul") || st.includes("cancel")) return;
       setActiveOrder(detail.order);
       setStep(detail.mode === "review" ? "review" : "ask");
       setRating(0);
