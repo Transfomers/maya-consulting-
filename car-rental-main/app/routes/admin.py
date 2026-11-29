@@ -6962,15 +6962,84 @@ def _enrich_chat_profile(chat, customers, visitor_profiles=None):
                 break
 
 
+def _sanitize_messages_for_role(messages, is_super_admin):
+    cleaned = []
+    for m in (messages or []):
+        if not isinstance(m, dict):
+            continue
+        if str(m.get('id') or '').startswith('msg-welcome'):
+            continue
+        item = dict(m)
+        if not is_super_admin:
+            item.pop('originalText', None)
+            item.pop('originalAttachment', None)
+            item.pop('deletedBy', None)
+            item.pop('deletedByName', None)
+        cleaned.append(item)
+    return cleaned
+
+
+def _collect_deleted_messages_audit(exp_db):
+    """Collecte tous les messages supprimés (par les clients ET par les admins) pour le Super Admin."""
+    by_key = {}
+    audit_list = exp_db.get('deletedMessagesAudit') or []
+    for entry in audit_list:
+        if not isinstance(entry, dict):
+            continue
+        key = (str(entry.get('chatId') or entry.get('clientId') or ''), str(entry.get('id') or ''))
+        if not key[1]:
+            key = (key[0], str(entry.get('deletedAt') or len(by_key)))
+        existing = by_key.get(key)
+        if not existing or (entry.get('originalText') and not existing.get('originalText')):
+            by_key[key] = dict(entry)
+
+    for th in (exp_db.get('chats') or []):
+        chat_id = th.get('id') or th.get('clientId') or ''
+        client_name = th.get('clientName') or 'Client'
+        client_phone = th.get('clientPhone') or ''
+        for m in (th.get('messages') or []):
+            if not isinstance(m, dict) or not m.get('isDeleted'):
+                continue
+            key = (str(chat_id), str(m.get('id') or ''))
+            if key in by_key and by_key[key].get('originalText'):
+                continue
+            deleted_by = m.get('deletedBy') or ('admin' if m.get('sender') == 'admin' else 'client')
+            deleted_by_name = m.get('deletedByName') or (
+                client_name if deleted_by == 'client' else (m.get('senderName') or 'Administration')
+            )
+            by_key[key] = {
+                'id': m.get('id') or '',
+                'chatId': chat_id,
+                'clientId': th.get('clientId') or chat_id,
+                'clientName': client_name,
+                'clientPhone': client_phone,
+                'sender': m.get('sender') or 'client',
+                'senderName': m.get('senderName') or client_name,
+                'originalText': m.get('originalText') or '',
+                'originalAttachment': m.get('originalAttachment'),
+                'deletedBy': deleted_by,
+                'deletedByName': deleted_by_name,
+                'deletedAt': m.get('deletedAt') or m.get('timestamp') or '',
+                'sentAt': m.get('timestamp') or '',
+                'reason': 'message_deleted',
+            }
+
+    results = list(by_key.values())
+    results.sort(key=lambda x: str(x.get('deletedAt') or x.get('sentAt') or ''), reverse=True)
+    return results
+
+
 @admin.route('/admin/chats')
 @login_required
 @admin_required
 def chats():
     import json as _json
     db_path = current_app.config['EXPRESS_DB_JSON']
+    exp_db = {}
     chat_threads = []
     customers = []
     visitor_profiles = []
+    is_super_admin = (current_user.role == 'super_admin')
     if os.path.exists(db_path):
         try:
             with open(db_path, 'r', encoding='utf-8') as f:
@@ -7042,11 +7111,41 @@ def chats():
 
     available_buses = Bus.query.filter(Bus.status != 'maintenance').all()
 
+    # Sanitize messages for view rendering without mutating exp_db on disk
+    view_threads = []
+    view_active_chat = None
+    for th in chat_threads:
+        copy_th = dict(th)
+        copy_th['messages'] = _sanitize_messages_for_role(th.get('messages') or [], is_super_admin)
+        view_threads.append(copy_th)
+        if active_chat and (th.get('id') == active_chat.get('id') and th.get('clientId') == active_chat.get('clientId')):
+            view_active_chat = copy_th
+
+    deleted_messages_all = _collect_deleted_messages_audit(exp_db) if is_super_admin else []
+
     active_conv = conv_map.get(active_chat.get('id')) if active_chat else None
     live_location = active_live_location(active_chat) if active_chat else None
-    return render_template('admin/chats.html', chat_threads=chat_threads, active_chat=active_chat,
+    return render_template('admin/chats.html', chat_threads=view_threads, active_chat=view_active_chat,
                            available_buses=available_buses, conv_map=conv_map, active_conv=active_conv,
-                           live_location=live_location)
+                           live_location=live_location, is_super_admin=is_super_admin,
+                           deleted_messages_all=deleted_messages_all)
+
+
+@admin.route('/admin/chats/deleted-messages')
+@login_required
+@super_admin_required
+def admin_deleted_messages_audit():
+    import json as _json
+    db_path = current_app.config['EXPRESS_DB_JSON']
+    exp_db = {}
+    if os.path.exists(db_path):
+        try:
+            with open(db_path, 'r', encoding='utf-8') as f:
+                exp_db = _json.load(f)
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
+    items = _collect_deleted_messages_audit(exp_db)
+    return jsonify({'success': True, 'deleted_messages': items, 'total': len(items)})
 
 
 @admin.route('/admin/chats/poll-threads')
@@ -7386,10 +7485,10 @@ def get_admin_chat_messages(client_id):
                 clean_chat = dict(chat)
                 _enrich_chat_profile(clean_chat, exp_db.get('customers', []))
                 clean_chat['liveLocation'] = active_live_location(chat)
-                clean_chat['messages'] = [
-                    m for m in (chat.get('messages') or [])
-                    if not str(m.get('id') or '').startswith('msg-welcome')
-                ]
+                clean_chat['messages'] = _sanitize_messages_for_role(
+                    chat.get('messages') or [],
+                    current_user.role == 'super_admin'
+                )
                 return jsonify({'success': True, 'chat': clean_chat})
             return jsonify({'success': False, 'error': 'Conversation introuvable'}), 404
         except Exception as e:
@@ -7455,13 +7554,44 @@ def delete_admin_chat_message(client_id, msg_id):
             if not msg:
                 return jsonify({'error': 'Message introuvable'}), 404
 
+            now_iso = datetime.utcnow().isoformat() + "Z"
+            actor_name = current_user.real_name or current_user.username or 'Administration'
+            if not msg.get('isDeleted'):
+                msg['originalText'] = msg.get('originalText') or msg.get('text') or ''
+                if msg.get('attachment') and not msg.get('originalAttachment'):
+                    msg['originalAttachment'] = msg.get('attachment')
+
             msg['isDeleted'] = True
             msg['text'] = "Ce message a été supprimé par l'administration."
-            msg['deletedAt'] = datetime.utcnow().isoformat() + "Z"
+            msg['attachment'] = None
+            msg['deletedBy'] = 'admin'
+            msg['deletedByName'] = actor_name
+            msg['deletedAt'] = now_iso
+
+            audit_list = exp_db.setdefault('deletedMessagesAudit', [])
+            audit_list.insert(0, {
+                'id': msg.get('id') or msg_id,
+                'chatId': chat.get('id') or chat.get('clientId') or client_id,
+                'clientId': chat.get('clientId') or chat.get('id') or client_id,
+                'clientName': chat.get('clientName') or 'Client',
+                'clientPhone': chat.get('clientPhone') or '',
+                'sender': msg.get('sender') or 'admin',
+                'senderName': msg.get('senderName') or actor_name,
+                'originalText': msg.get('originalText') or '',
+                'originalAttachment': msg.get('originalAttachment'),
+                'deletedBy': 'admin',
+                'deletedByName': actor_name,
+                'deletedAt': now_iso,
+                'sentAt': msg.get('timestamp') or now_iso,
+                'reason': 'message_deleted',
+            })
+            if len(audit_list) > 2000:
+                del audit_list[2000:]
 
             with atomic_write(db_path) as f:
                 _json.dump(exp_db, f, indent=2, ensure_ascii=False)
-            return jsonify({'success': True, 'message': msg})
+            resp_msg = _sanitize_messages_for_role([msg], current_user.role == 'super_admin')[0]
+            return jsonify({'success': True, 'message': resp_msg})
         except Exception as e:
             return jsonify({'error': str(e)}), 500
     return jsonify({'error': 'Base introuvable'}), 500
@@ -7482,6 +7612,30 @@ def clear_admin_chat_thread(client_id):
             chats = exp_db.get('chats', [])
             chat = next((c for c in chats if c.get('id') == client_id or c.get('clientId') == client_id), None)
             if chat:
+                now_iso = datetime.utcnow().isoformat() + "Z"
+                actor_name = current_user.real_name or current_user.username or 'Administration'
+                audit_list = exp_db.setdefault('deletedMessagesAudit', [])
+                for m in (chat.get('messages') or []):
+                    if not isinstance(m, dict) or str(m.get('id') or '').startswith('msg-welcome'):
+                        continue
+                    audit_list.insert(0, {
+                        'id': m.get('id') or '',
+                        'chatId': chat.get('id') or chat.get('clientId') or client_id,
+                        'clientId': chat.get('clientId') or chat.get('id') or client_id,
+                        'clientName': chat.get('clientName') or 'Client',
+                        'clientPhone': chat.get('clientPhone') or '',
+                        'sender': m.get('sender') or 'client',
+                        'senderName': m.get('senderName') or chat.get('clientName') or 'Client',
+                        'originalText': m.get('originalText') or m.get('text') or '',
+                        'originalAttachment': m.get('originalAttachment') or m.get('attachment'),
+                        'deletedBy': 'admin',
+                        'deletedByName': actor_name,
+                        'deletedAt': now_iso,
+                        'sentAt': m.get('timestamp') or now_iso,
+                        'reason': 'thread_cleared',
+                    })
+                if len(audit_list) > 2000:
+                    del audit_list[2000:]
                 chat['messages'] = []
                 chat['lastMessage'] = "Discussion réinitialisée"
                 with atomic_write(db_path) as f:

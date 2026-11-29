@@ -2631,6 +2631,12 @@ app.get("/api/chats/active-count", (req, res) => {
   res.json({ unreadAdmin: totalUnreadAdmin, activeThreads: chats.length });
 });
 
+function sanitizeMessageForClient(msg) {
+  if (!msg || typeof msg !== "object") return msg;
+  const { originalText, originalAttachment, deletedBy, deletedByName, ...safeMsg } = msg;
+  return safeMsg;
+}
+
 // 3. Get thread and messages for a specific client
 app.get("/api/chats/:clientId", (req, res) => {
   const db = readDb();
@@ -2683,7 +2689,7 @@ app.get("/api/chats/:clientId", (req, res) => {
   const chatResponse = {
     ...chat,
     liveLocation: publicLiveState(liveLocationState(chat)),
-    messages: stripWelcomeMessages(chat.messages),
+    messages: stripWelcomeMessages(chat.messages).map(sanitizeMessageForClient),
     clientNotifications,
     unreadNotifications: clientNotifications.filter((n) => !n.read).length,
     clientTyping: typingState.clientTypingUntil > now,
@@ -3581,7 +3587,7 @@ app.patch("/api/chats/:clientId/messages/:msgId", (req, res) => {
   res.json({ success: true, message: msg });
 });
 
-// 9. CRUD: Delete message (soft delete)
+// 9. CRUD: Delete message (soft delete with Super Admin audit preservation)
 app.delete("/api/chats/:clientId/messages/:msgId", (req, res) => {
   const cleanId = normalizeChatId(req.params.clientId);
   const rawId = req.params.clientId;
@@ -3599,14 +3605,50 @@ app.delete("/api/chats/:clientId/messages/:msgId", (req, res) => {
     return res.status(404).json({ error: "Message introuvable." });
   }
 
+  const now = new Date().toISOString();
+  if (!msg.isDeleted) {
+    msg.originalText = msg.originalText || msg.text || "";
+    if (msg.attachment && !msg.originalAttachment) {
+      msg.originalAttachment = msg.attachment;
+    }
+  }
+  const deletedBy = (req.body && req.body.deletedBy) || (msg.sender === "admin" ? "admin" : "client");
+  const deletedByName = (req.body && req.body.deletedByName)
+    || (deletedBy === "client" ? (chat.clientName || msg.senderName || "Client") : (msg.senderName || "Administration"));
+
   msg.isDeleted = true;
   msg.text = "Ce message a été supprimé.";
-  msg.deletedAt = new Date().toISOString();
+  msg.attachment = null;
+  msg.deletedBy = deletedBy;
+  msg.deletedByName = deletedByName;
+  msg.deletedAt = now;
+
+  db.deletedMessagesAudit = db.deletedMessagesAudit || [];
+  db.deletedMessagesAudit.unshift({
+    id: msg.id,
+    chatId: chat.id || chat.clientId,
+    clientId: chat.clientId || chat.id,
+    clientName: chat.clientName || "Client",
+    clientPhone: chat.clientPhone || "",
+    sender: msg.sender || "client",
+    senderName: msg.senderName || chat.clientName || "Client",
+    originalText: msg.originalText || "",
+    originalAttachment: msg.originalAttachment || null,
+    deletedBy,
+    deletedByName,
+    deletedAt: now,
+    sentAt: msg.timestamp || now,
+    reason: "message_deleted"
+  });
+  if (db.deletedMessagesAudit.length > 2000) {
+    db.deletedMessagesAudit.length = 2000;
+  }
+
   writeDb(db);
-  res.json({ success: true, message: msg });
+  res.json({ success: true, message: sanitizeMessageForClient(msg) });
 });
 
-// 10. CRUD: Clear / Delete thread
+// 10. CRUD: Clear / Delete thread (archives messages for Super Admin audit)
 app.delete("/api/chats/:clientId", (req, res) => {
   const cleanId = normalizeChatId(req.params.clientId);
   const rawId = req.params.clientId;
@@ -3615,6 +3657,33 @@ app.delete("/api/chats/:clientId", (req, res) => {
 
   const chatIndex = findChatIndex(db, rawId).index;
   if (chatIndex !== -1) {
+    const chat = db.chats[chatIndex];
+    const now = new Date().toISOString();
+    const msgs = stripWelcomeMessages(chat.messages || []);
+    if (msgs.length > 0) {
+      db.deletedMessagesAudit = db.deletedMessagesAudit || [];
+      msgs.forEach((m) => {
+        db.deletedMessagesAudit.unshift({
+          id: m.id,
+          chatId: chat.id || chat.clientId,
+          clientId: chat.clientId || chat.id,
+          clientName: chat.clientName || "Client",
+          clientPhone: chat.clientPhone || "",
+          sender: m.sender || "client",
+          senderName: m.senderName || chat.clientName || "Client",
+          originalText: m.originalText || m.text || "",
+          originalAttachment: m.originalAttachment || m.attachment || null,
+          deletedBy: (req.body && req.body.deletedBy) || "admin",
+          deletedByName: (req.body && req.body.deletedByName) || "Administration",
+          deletedAt: now,
+          sentAt: m.timestamp || now,
+          reason: "thread_deleted"
+        });
+      });
+      if (db.deletedMessagesAudit.length > 2000) {
+        db.deletedMessagesAudit.length = 2000;
+      }
+    }
     db.chats.splice(chatIndex, 1);
     writeDb(db);
   }
