@@ -1,34 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { getCurrentClient } from "../utils/customerAccounts";
 import { API_BASE } from "../config/api";
+import { playNotificationChime } from "../utils/notificationSound";
 import "./PrivateChatWidget.css";
 import ChatAttachment from "./ChatAttachment";
 import useLiveLocation from "../hooks/useLiveLocation";
 
-// Web Audio Synthetic Two-Tone Notification Bell Chime
 function playChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const audioCtx = new AudioCtx();
-    const playTone = (freq, startOffset, duration) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime + startOffset);
-      gain.gain.setValueAtTime(0.001, audioCtx.currentTime + startOffset);
-      gain.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + startOffset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + startOffset + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(audioCtx.currentTime + startOffset);
-      osc.stop(audioCtx.currentTime + startOffset + duration);
-    };
-    playTone(659.25, 0, 0.22); // E5
-    playTone(880, 0.14, 0.3);   // A5
-  } catch (e) {
-    // AudioContext blocked or not supported
-  }
+  playNotificationChime({ client: getCurrentClient() });
 }
 
 function readSavedGuestContact() {

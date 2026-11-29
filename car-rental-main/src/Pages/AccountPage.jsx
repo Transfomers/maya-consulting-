@@ -5,9 +5,11 @@ import { useTranslation } from "../context/LanguageContext";
 import { CARS_CATALOGUE } from "../data/carsCatalogue";
 import { API_BASE } from "../config/api";
 import { googleLogin } from "../firebase";
+import { playNotificationChime } from "../utils/notificationSound";
 import {
   getCurrentClient,
   setCurrentClient,
+  logoutClientSession,
   authenticateClient,
   registerClientAccount,
   updateClientProfile,
@@ -132,6 +134,7 @@ function AccountPage() {
         bookingUpdates: client.notifications?.bookingUpdates ?? true,
         promoOffers: client.notifications?.promoOffers ?? true,
         chatMessages: client.notifications?.chatMessages ?? true,
+        soundEnabled: client.notifications?.soundEnabled ?? true,
         smsWhatsapp: client.notifications?.smsWhatsapp ?? true
       });
     } else {
@@ -308,9 +311,9 @@ function AccountPage() {
   };
 
   const handleSignOut = () => {
-    setCurrentClient(null);
+    logoutClientSession();
     setClient(null);
-    navigate("/account/signin");
+    navigate("/client/login");
   };
 
   const handleAvatarUpload = (e) => {
@@ -398,6 +401,17 @@ function AccountPage() {
     const updated = updateClientProfile({ notifications: notifPrefs });
     if (updated) {
       setClient(updated);
+      if (
+        (notifPrefs.chatMessages || notifPrefs.bookingUpdates) &&
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "default"
+      ) {
+        Notification.requestPermission().catch(() => {});
+      }
+      if (notifPrefs.soundEnabled) {
+        playNotificationChime({ force: true });
+      }
       setNotifSavedMsg(
         isFr
           ? "Préférences de notification enregistrées !"
@@ -1239,6 +1253,39 @@ function AccountPage() {
                               />
                               <span className="account-toggle-slider"></span>
                             </label>
+                          </div>
+
+                          <div className="account-notif-row">
+                            <div>
+                              <h4 className="account-notif-title">
+                                {isFr ? "Son des notifications" : "Notification Sound"}
+                              </h4>
+                              <p className="account-notif-desc">
+                                {isFr
+                                  ? "Émettre un signal sonore audible à la réception d'un message ou d'une alerte."
+                                  : "Play an audible chime when a new concierge message or alert arrives."}
+                              </p>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                              <button
+                                type="button"
+                                className="account-mini-btn"
+                                onClick={() => playNotificationChime({ force: true })}
+                                title={isFr ? "Tester le son" : "Test sound"}
+                              >
+                                <i className="fa-solid fa-volume-high"></i> {isFr ? "Tester" : "Test"}
+                              </button>
+                              <label className="account-toggle-switch">
+                                <input
+                                  type="checkbox"
+                                  checked={notifPrefs.soundEnabled !== false}
+                                  onChange={(e) =>
+                                    setNotifPrefs((p) => ({ ...p, soundEnabled: e.target.checked }))
+                                  }
+                                />
+                                <span className="account-toggle-slider"></span>
+                              </label>
+                            </div>
                           </div>
 
                           <div className="account-notif-row">

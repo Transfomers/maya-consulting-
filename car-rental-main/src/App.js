@@ -1,7 +1,7 @@
 import "./dist/styles.css";
 import "./styles/Animations.css";
 import { useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import About from "./Pages/About";
 import Home from "./Pages/Home";
 import Navbar from "./components/Navbar";
@@ -20,31 +20,40 @@ import { LanguageProvider } from "./context/LanguageContext";
 import { startPendingContactsSync } from "./utils/pendingContacts";
 import installFrenchFormMessages from "./utils/formMessages";
 import "./styles/Forms.css";
-
-installFrenchFormMessages();
 import ChatPage from "./Pages/ChatPage";
 import AccountPage from "./Pages/AccountPage";
+import ClientAuthPage from "./Pages/ClientAuthPage";
+import { initNotificationAudioUnlock } from "./utils/notificationSound";
+import { restoreClientSession } from "./utils/customerAccounts";
 import "./styles/Responsive.css"; // correctifs mobile, chargé en dernier
 
+installFrenchFormMessages();
+
 // URL de l'admin Flask : REACT_APP_ADMIN_URL au build, sinon port 5002 en local.
-const ADMIN_URL =
+const ADMIN_ORIGIN =
   process.env.REACT_APP_ADMIN_URL ||
   (["localhost", "127.0.0.1"].includes(window.location.hostname)
-    ? "http://127.0.0.1:5002/admin/dashboard"
-    : null);
+    ? "http://127.0.0.1:5002"
+    : "");
 
 const AdminRedirect = () => {
-  if (ADMIN_URL) {
-    window.location.replace(ADMIN_URL);
+  const path = window.location.pathname + window.location.search;
+  if (ADMIN_ORIGIN) {
+    const base = ADMIN_ORIGIN.replace(/\/admin\/dashboard\/?$/, "").replace(/\/$/, "");
+    window.location.replace(`${base}${path.startsWith("/admin") ? path : "/admin/login"}`);
     return null;
   }
-  console.error("REACT_APP_ADMIN_URL n'est pas défini pour ce build.");
-  return <Navigate to="/" replace />;
+  window.location.replace(path.startsWith("/admin") ? path : "/admin/login");
+  return null;
 };
 
 function App() {
   // Renvoie automatiquement les messages de contact restés en attente (connexion coupée)
-  useEffect(() => startPendingContactsSync(), []);
+  useEffect(() => {
+    initNotificationAudioUnlock();
+    restoreClientSession();
+    return startPendingContactsSync();
+  }, []);
 
   return (
     <LanguageProvider>
@@ -69,9 +78,12 @@ function App() {
         <Route path="contact" element={<Contact />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="messages" element={<ChatPage />} />
+        <Route path="client/login" element={<ClientAuthPage mode="login" />} />
+        <Route path="client/register" element={<ClientAuthPage mode="register" />} />
+        <Route path="client/forgot-password" element={<ClientAuthPage mode="forgot" />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/:tab" element={<AccountPage />} />
-        {/* Admin RQ route removed; automatically forwards to the main Flask Admin */}
+        {/* Admin routes forward strictly to the dedicated Flask Admin Portal */}
         <Route path="admin" element={<AdminRedirect />} />
         <Route path="admin/*" element={<AdminRedirect />} />
       </Routes>

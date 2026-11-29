@@ -152,6 +152,14 @@ def confirm_password():
 
 
 # ── Liste ────────────────────────────────────────────────────────────────────
+@superadmin_bp.route('/admin/administrators')
+@login_required
+@super_admin_only
+def admin_administrators_alias():
+    """Route dédiée /admin/administrators — réservée exclusivement au Super Admin."""
+    return redirect(url_for('superadmin.admins'))
+
+
 @superadmin_bp.route('/superadmin/admins')
 @login_required
 @super_admin_only

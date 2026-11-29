@@ -348,6 +348,138 @@ def _login_page(error=None, status=200):
     ), status
 
 
+def _admin_login_page(error=None, status=200):
+    return render_template(
+        'auth/admin_login.html',
+        error=error,
+        username=request.form.get('username', '').strip(),
+        remember=bool(request.form.get('remember')),
+        next_url=_safe_next(request.form.get('next') or request.args.get('next')) or '',
+    ), status
+
+
+@auth.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    """Portail de connexion dédié aux administrateurs (username/email + mot de passe uniquement, sans Google ni inscription)."""
+    if current_user.is_authenticated:
+        if current_user.role == 'super_admin':
+            return redirect(url_for('superadmin.overview'))
+        if current_user.role == 'teller':
+            return redirect(url_for('admin.teller_dashboard'))
+        if current_user.role == 'finance_officer':
+            return redirect(url_for('admin.finance'))
+        if current_user.is_staff:
+            return redirect(url_for('admin.dashboard'))
+        # Un client authentifié ne peut jamais accéder au portail admin
+        logout_user()
+
+    if request.method == 'POST':
+        try:
+            username = (request.form.get('username') or '').strip()
+            password = request.form.get('password') or ''
+            if not username or not password:
+                return _admin_login_page("Saisissez votre nom d'utilisateur (ou e-mail) et votre mot de passe.", 400)
+
+            from app.services.login_guard import blocked_message, register_failure
+            blocked = blocked_message(username, request.remote_addr)
+            if blocked:
+                return _admin_login_page(blocked, 429)
+
+            user = User.query.filter(
+                (db.func.lower(User.username) == username.lower()) |
+                (db.func.lower(User.email) == username.lower())
+            ).first()
+
+            if not user or not user.password_hash or not check_password_hash(user.password_hash, password):
+                from app.services.activity import record_failed_login
+                record_failed_login(username)
+                locked_msg = register_failure(user, username, request.remote_addr)
+                return _admin_login_page(
+                    locked_msg or "Identifiant ou mot de passe incorrect.",
+                    429 if locked_msg else 401
+                )
+
+            # Isolation stricte : refuser les comptes clients et chauffeurs sur le portail admin
+            if not getattr(user, 'is_staff', False):
+                return _admin_login_page(
+                    "Accès refusé : ce portail est réservé aux administrateurs. Veuillez utiliser l'espace client.",
+                    403
+                )
+
+            if getattr(user, 'is_deleted', False):
+                return _admin_login_page("Ce compte administrateur a été supprimé.", 403)
+            if getattr(user, 'is_suspended', False):
+                return _admin_login_page("Ce compte administrateur est suspendu. Contactez le Super Admin.", 403)
+            if getattr(user, 'account_status', None) == 'deactivated':
+                return _admin_login_page("Ce compte administrateur est désactivé.", 403)
+
+            login_user(user, remember=bool(request.form.get('remember')))
+            user.locked_until = None
+            from app.services.security_hooks import mark_reauthenticated
+            mark_reauthenticated()
+            session['lang'] = 'fr'
+
+            from app.models import DeviceLog
+            db.session.add(DeviceLog(
+                user_id=user.id,
+                device_name=(request.headers.get('User-Agent', 'unknown') or 'unknown')[:120],
+                ip_address=request.remote_addr or '0.0.0.0'
+            ))
+            db.session.commit()
+
+            if getattr(user, 'must_change_password', False):
+                flash('Pour sécuriser votre compte, veuillez choisir votre nouveau mot de passe personnel.', 'info')
+                return redirect(url_for('auth.change_first_password'))
+
+            next_page = _safe_next(request.form.get('next') or request.args.get('next'))
+            if next_page and next_page.startswith(('/admin', '/superadmin')):
+                return redirect(next_page)
+
+            if user.role == 'super_admin':
+                return redirect(url_for('superadmin.overview'))
+            if user.role == 'teller':
+                return redirect(url_for('admin.teller_dashboard'))
+            if user.role == 'finance_officer':
+                return redirect(url_for('admin.finance'))
+            return redirect(url_for('admin.dashboard'))
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Erreur lors de la connexion administrateur")
+            return _admin_login_page("Une erreur interne est survenue. Réessayez dans un instant.", 500)
+
+    return _admin_login_page()
+
+
+@auth.route('/admin/forgot-password', methods=['GET', 'POST'])
+def admin_forgot_password():
+    """Récupération sécurisée du mot de passe administrateur via lien à usage unique."""
+    error = None
+    sent = False
+    if request.method == 'POST':
+        identifier = (request.form.get('identifier') or '').strip()
+        if not identifier:
+            error = "Veuillez saisir votre e-mail ou nom d'utilisateur administrateur."
+        else:
+            user = User.query.filter(
+                (db.func.lower(User.email) == identifier.lower()) |
+                (db.func.lower(User.username) == identifier.lower())
+            ).first()
+            if user and getattr(user, 'is_staff', False) and user.is_active:
+                try:
+                    from app.routes.sa_admins import issue_setup_link, _send_setup_email
+                    from app.services.activity import record
+                    link = issue_setup_link(user, hours=2)
+                    db.session.commit()
+                    _send_setup_email(user, link, kind='reset')
+                    record('ADMIN_PASSWORD_RESET_REQUESTED', 'security', 'User', user.id,
+                           user.real_name or user.username, actor=user, commit=True)
+                except Exception:
+                    db.session.rollback()
+                    current_app.logger.exception("Erreur récupération mot de passe admin")
+            sent = True
+    return render_template('auth/admin_forgot_password.html', error=error, sent=sent)
+
+
 @auth.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
@@ -530,9 +662,10 @@ def change_first_password():
 @auth.route('/logout')
 @login_required
 def logout():
+    was_staff = bool(current_user.is_authenticated and getattr(current_user, 'is_staff', False))
     logout_user()
     flash('Vous avez été déconnecté avec succès. À bientôt ! 👋', 'success')
-    return redirect(url_for('auth.login'))
+    return redirect(url_for('auth.admin_login' if was_staff else 'auth.login'))
 
 @auth.route('/forgot-password', methods=['GET', 'POST'])
 def forgot_password():

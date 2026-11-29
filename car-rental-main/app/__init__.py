@@ -91,10 +91,20 @@ def create_app():
             server_metadata_url=f"https://{os.environ.get('AUTH0_DOMAIN')}/.well-known/openid-configuration"
         )
 
-    # Set login view
+    # Set login view + dedicated Admin vs Client unauthorized routing
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Veuillez vous connecter pour accéder à cette page.'
     login_manager.login_message_category = 'info'
+
+    @login_manager.unauthorized_handler
+    def _unauthorized():
+        from flask import redirect, url_for, request as _req, jsonify as _jsonify
+        if _req.path.startswith('/api/'):
+            return _jsonify({'error': 'Authentification requise.'}), 401
+        nxt = _req.full_path.rstrip('?') if _req.query_string else _req.path
+        if _req.path.startswith(('/admin', '/superadmin')):
+            return redirect(url_for('auth.admin_login', next=nxt))
+        return redirect(url_for('auth.login', next=nxt))
 
     # Setup simple i18n
     import json

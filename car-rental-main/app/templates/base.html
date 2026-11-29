@@ -1591,10 +1591,17 @@
                 <a href="{{ url_for('superadmin.finance') }}" class="sidebar-nav-item" title="Paiements & finances">
                     <i class="bi bi-bar-chart"></i><span class="sidebar-text">Paiements & finances</span>
                 </a>
+                {% elif has_perm(current_user, 'payments.view') %}
+                <a href="{{ url_for('admin.finance') }}" class="sidebar-nav-item {% if ep == 'admin.finance' %}active{% endif %}" title="Paiements & finances">
+                    <i class="bi bi-cash-coin"></i><span class="sidebar-text">Paiements</span>
+                </a>
                 {% endif %}
 
                 {% if current_user.role == 'super_admin' %}
                 <div class="sidebar-section-title">Administration</div>
+                <a href="{{ url_for('superadmin.admin_administrators_alias') }}" class="sidebar-nav-item" title="Administrateurs">
+                    <i class="bi bi-person-gear"></i><span class="sidebar-text">Administrateurs</span>
+                </a>
                 <a href="{{ url_for('admin.agencies') }}" class="sidebar-nav-item {% if ep in ['admin.agencies', 'admin.add_agency', 'admin.edit_agency'] %}active{% endif %}" title="Agences">
                     <i class="bi bi-shop"></i><span class="sidebar-text">Agences</span>
                 </a>

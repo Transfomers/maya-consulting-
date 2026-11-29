@@ -4,6 +4,81 @@ import { API_BASE } from "../config/api";
 
 const CRM_STORE_KEY = "3m_crm_store_v2";
 const CURRENT_CLIENT_KEY = "3m_current_client";
+const CLIENT_SESSION_TOKEN_KEY = "3m_client_session_token";
+
+/**
+ * Strip any password or secret fields before persisting client objects to browser storage.
+ */
+export const stripSensitiveClientFields = (client) => {
+  if (!client || typeof client !== "object") return client;
+  const { password, passwordHash, verificationCodeHash, resetCodeHash, ...safe } = client;
+  return safe;
+};
+
+export const getClientSessionToken = () => {
+  try {
+    return (
+      localStorage.getItem(CLIENT_SESSION_TOKEN_KEY) ||
+      sessionStorage.getItem(CLIENT_SESSION_TOKEN_KEY) ||
+      ""
+    );
+  } catch (_) {
+    return "";
+  }
+};
+
+export const setClientSessionToken = (token, rememberMe = false) => {
+  try {
+    localStorage.removeItem(CLIENT_SESSION_TOKEN_KEY);
+    sessionStorage.removeItem(CLIENT_SESSION_TOKEN_KEY);
+    if (token) {
+      if (rememberMe) {
+        localStorage.setItem(CLIENT_SESSION_TOKEN_KEY, token);
+      } else {
+        sessionStorage.setItem(CLIENT_SESSION_TOKEN_KEY, token);
+      }
+    }
+  } catch (_) {}
+};
+
+export const restoreClientSession = async () => {
+  const token = getClientSessionToken();
+  if (!token || typeof fetch === "undefined") return getCurrentClient();
+  try {
+    const res = await fetch(`${API_BASE}/client/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.client) {
+        const clean = stripSensitiveClientFields(data.client);
+        setCurrentClient(clean);
+        try {
+          localStorage.setItem("3m_vip_account", JSON.stringify(clean));
+        } catch (_) {}
+        return clean;
+      }
+    } else if (res.status === 401) {
+      setClientSessionToken("");
+    }
+  } catch (_) {}
+  return getCurrentClient();
+};
+
+export const logoutClientSession = async () => {
+  const token = getClientSessionToken();
+  setClientSessionToken("");
+  setCurrentClient(null);
+  try {
+    localStorage.removeItem("3m_vip_account");
+  } catch (_) {}
+  if (token && typeof fetch !== "undefined") {
+    fetch(`${API_BASE}/client/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => {});
+  }
+};
 
 /**
  * Load CRM store from localStorage with fallback
@@ -63,11 +138,13 @@ export const getCurrentClient = () => {
 export const setCurrentClient = (client) => {
   try {
     if (client) {
-      localStorage.setItem(CURRENT_CLIENT_KEY, JSON.stringify(client));
+      const safe = stripSensitiveClientFields(client);
+      localStorage.setItem(CURRENT_CLIENT_KEY, JSON.stringify(safe));
+      window.dispatchEvent(new CustomEvent("3m-client-auth-changed", { detail: safe }));
     } else {
       localStorage.removeItem(CURRENT_CLIENT_KEY);
+      window.dispatchEvent(new CustomEvent("3m-client-auth-changed", { detail: null }));
     }
-    window.dispatchEvent(new CustomEvent("3m-client-auth-changed", { detail: client }));
   } catch (e) {
     console.warn("Could not set current client:", e);
   }
@@ -464,6 +541,7 @@ export const syncClientProfileToBackend = (client, previous = {}) => {
         address: client.address || "",
         language: client.language || "",
         avatar: client.avatar !== undefined ? client.avatar : "",
+        ...(client.notifications ? { notifications: client.notifications } : {}),
         previousEmail: previous.email || "",
         previousPhone: previous.phone || ""
       })
@@ -522,10 +600,9 @@ export const registerClientAccount = ({
       avatar: avatar || store.customers[existingIndex].avatar || "",
       language: language || store.customers[existingIndex].language || "fr",
       hourFormat: hourFormat || store.customers[existingIndex].hourFormat || "24-hour",
-      notifications: store.customers[existingIndex].notifications || defaultNotifications,
-      ...(password ? { password } : {})
+      notifications: store.customers[existingIndex].notifications || defaultNotifications
     };
-    store.customers[existingIndex] = customer;
+    store.customers[existingIndex] = stripSensitiveClientFields(customer);
   } else {
     customer = {
       id: `CUST-${Date.now().toString().slice(-6)}`,
@@ -534,13 +611,12 @@ export const registerClientAccount = ({
       username: safeUsername,
       phone: safePhone,
       email: safeEmail,
-      ...(password ? { password } : {}),
       city: city || "Yaoundé",
       address: address || "",
       avatar: avatar || "",
       language: language || "fr",
       hourFormat: hourFormat || "24-hour",
-      notifications: defaultNotifications,
+      notifications: { ...defaultNotifications, soundEnabled: true },
       type: "Particulier VIP",
       tier: "Bronze VIP",
       totalBookings: 0,
@@ -549,7 +625,7 @@ export const registerClientAccount = ({
       createdAt: now,
       lastOrderAt: now
     };
-    store.customers.unshift(customer);
+    store.customers.unshift(stripSensitiveClientFields(customer));
   }
 
   saveCrmStore(store);
@@ -569,15 +645,11 @@ export const updateClientProfile = (updates = {}) => {
   if (!current) return null;
 
   const previous = { email: current.email || "", phone: current.phone || "" };
-  const cleanUpdates = { ...updates };
-  if (!cleanUpdates.password) {
-    delete cleanUpdates.password;
-  }
-
-  const updated = {
+  const cleanUpdates = stripSensitiveClientFields({ ...updates });
+  const updated = stripSensitiveClientFields({
     ...current,
     ...cleanUpdates
-  };
+  });
 
   const store = getCrmStore();
   const idx = (store.customers || []).findIndex(

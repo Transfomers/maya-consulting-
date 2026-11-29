@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portail Administration — 3M SERVICES</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #1e293b 0%, #0b1120 65%, #060913 100%);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .admin-auth-shell {
+      width: 100%;
+      max-width: 440px;
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 16px;
+      padding: 36px 32px 28px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+    }
+    .admin-auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .admin-auth-brand img {
+      height: 36px;
+      width: auto;
+      background: #fff;
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+    .admin-auth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #fca5a5;
+      background: rgba(226, 7, 19, 0.14);
+      border: 1px solid rgba(226, 7, 19, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+    .admin-auth-sub {
+      margin: 0 0 22px;
+      font-size: 13.5px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+    .admin-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+    .admin-alert-danger { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.38); color: #fecaca; }
+    .admin-alert-success { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #bbf7d0; }
+    .admin-alert-info { background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #bfdbfe; }
+    .field { margin-bottom: 16px; }
+    .field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
+    .field-row label { margin-bottom: 0; }
+    .input-wrap { position: relative; }
+    .input-wrap i.lead {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748b;
+      font-size: 15px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      height: 44px;
+      padding: 0 42px 0 38px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    input:focus {
+      border-color: #E20713;
+      box-shadow: 0 0 0 3px rgba(226, 7, 19, 0.22);
+    }
+    .eye-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 4px 6px;
+      font-size: 15px;
+    }
+    .caps-hint {
+      display: none;
+      font-size: 12px;
+      color: #fbbf24;
+      margin-top: 6px;
+    }
+    .caps-hint.show { display: block; }
+    .link { color: #f87171; text-decoration: none; font-size: 12.5px; font-weight: 600; }
+    .link:hover { text-decoration: underline; }
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 14px 0 20px;
+      cursor: pointer;
+    }
+    .submit-btn {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: 9px;
+      background: #E20713;
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.18s;
+    }
+    .submit-btn:hover { background: #b91c1c; }
+    .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .admin-auth-foot {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .admin-auth-foot a { color: #94a3b8; text-decoration: none; }
+    .admin-auth-foot a:hover { color: #f8fafc; }
+  </style>
+</head>
+<body>
+  <main class="admin-auth-shell" role="main">
+    <div class="admin-auth-brand">
+      <img src="{{ url_for('static', filename='logorv.png') }}" alt="3M SERVICES">
+      <div style="font-size: 13px; font-weight: 700; color: #e2e8f0; letter-spacing: 0.02em;">3M SERVICES SARL</div>
+    </div>
+
+    <div class="admin-auth-badge">
+      <i class="bi bi-shield-lock-fill"></i> Accès interne sécurisé
+    </div>
+
+    <h1>Connexion Administration</h1>
+    <p class="admin-auth-sub">Espace réservé au personnel et aux administrateurs autorisés de 3M SERVICES.</p>
+
+    {% if error %}
+    <div class="admin-alert admin-alert-danger" role="alert">
+      <i class="bi bi-exclamation-octagon-fill"></i>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    <div class="admin-alert admin-alert-{{ 'danger' if category in ['error', 'danger'] else 'success' if category == 'success' else 'info' }}">
+      <i class="bi bi-{{ 'exclamation-octagon-fill' if category in ['error', 'danger'] else 'check-circle-fill' if category == 'success' else 'info-circle-fill' }}"></i>
+      <span>{{ message }}</span>
+    </div>
+    {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.admin_login') }}" id="adminLoginForm" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+      <div class="field">
+        <label for="admin-username">Nom d'utilisateur ou adresse e-mail</label>
+        <div class="input-wrap">
+          <i class="bi bi-person-badge lead"></i>
+          <input type="text" id="admin-username" name="username" value="{{ username or '' }}"
+                 placeholder="identifiant ou nom@3mservice.shop" autocomplete="username"
+                 autocapitalize="none" spellcheck="false" required autofocus>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label for="admin-password">Mot de passe</label>
+          <a href="{{ url_for('auth.admin_forgot_password') }}" class="link">Mot de passe oublié ?</a>
+        </div>
+        <div class="input-wrap">
+          <i class="bi bi-key-fill lead"></i>
+          <input type="password" id="admin-password" name="password" placeholder="••••••••"
+                 autocomplete="current-password" required>
+          <button type="button" class="eye-btn" id="adminEyeBtn" aria-label="Afficher le mot de passe">
+            <i class="bi bi-eye" id="adminEyeIcon"></i>
+          </button>
+        </div>
+        <div class="caps-hint" id="adminCapsHint"><i class="bi bi-capslock"></i> Verrouillage majuscules activé.</div>
+      </div>
+
+      <label class="remember-row">
+        <input type="checkbox" name="remember" value="1" {% if remember %}checked{% endif %}>
+        <span>Maintenir la session ouverte sur cet appareil</span>
+      </label>
+
+      <button type="submit" class="submit-btn" id="adminLoginBtn">
+        <i class="bi bi-box-arrow-in-right"></i>
+        <span>Accéder à l'administration</span>
+      </button>
+    </form>
+
+    <div class="admin-auth-foot">
+      <span>Accès sur invitation uniquement</span>
+      <a href="{{ public_site_url or '/' }}"><i class="bi bi-arrow-left"></i> Site public</a>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const pw = document.getElementById('admin-password');
+      const eye = document.getElementById('adminEyeBtn');
+      const icon = document.getElementById('adminEyeIcon');
+      const caps = document.getElementById('adminCapsHint');
+      const form = document.getElementById('adminLoginForm');
+      const btn = document.getElementById('adminLoginBtn');
+      if (eye && pw) {
+        eye.addEventListener('click', function () {
+          const show = pw.type === 'password';
+          pw.type = show ? 'text' : 'password';
+          icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+          pw.focus();
+        });
+      }
+      if (pw && caps) {
+        ['keydown', 'keyup'].forEach(evt => pw.addEventListener(evt, e => {
+          caps.classList.toggle('show', !!(e.getModifierState && e.getModifierState('CapsLock')));
+        }));
+      }
+      if (form && btn) {
+        form.addEventListener('submit', function () {
+          btn.disabled = true;
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

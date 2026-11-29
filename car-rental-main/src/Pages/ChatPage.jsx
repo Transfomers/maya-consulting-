@@ -3,24 +3,11 @@ import { Link } from "react-router-dom";
 import Footer from "../components/Footer";
 import ChatAttachment from "../components/ChatAttachment";
 import { API_BASE } from "../config/api";
+import { getCurrentClient } from "../utils/customerAccounts";
+import { playNotificationChime } from "../utils/notificationSound";
 
 function playPageChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(659.25, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.1, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.3);
-  } catch (_) { }
+  playNotificationChime({ client: getCurrentClient() });
 }
 
 function ChatPage() {

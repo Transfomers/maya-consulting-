@@ -2341,7 +2341,451 @@ function sanitizeAvatar(raw) {
   return undefined;
 }
 
-// Public client profile sync (create / update personal info + avatar across customers, existing chats & bookings)
+/* ═══════════════════════════════════════════════════════════════════════════
+   CLIENT PORTAL AUTHENTICATION (Isolated from Admin — scrypt + persistent sessions)
+   ═══════════════════════════════════════════════════════════════════════════ */
+function hashClientPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(String(password), salt, 64).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyClientPassword(password, storedHash) {
+  if (!password || !storedHash) return false;
+  const parts = String(storedHash).split("$");
+  if (parts.length === 3 && parts[0] === "scrypt") {
+    const [, salt, hex] = parts;
+    const derived = crypto.scryptSync(String(password), salt, 64);
+    const expected = Buffer.from(hex, "hex");
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  }
+  return false;
+}
+
+function sha256Hex(val) {
+  return crypto.createHash("sha256").update(String(val || "")).digest("hex");
+}
+
+function sanitizeClientPublic(c) {
+  if (!c) return null;
+  const {
+    password,
+    passwordHash,
+    verificationCodeHash,
+    verificationCodeExpiresAt,
+    resetCodeHash,
+    resetCodeExpiresAt,
+    ...safe
+  } = c;
+  return {
+    ...safe,
+    role: "client",
+    emailVerified: Boolean(c.emailVerified),
+    notifications: {
+      bookingUpdates: c.notifications?.bookingUpdates !== false,
+      promoOffers: c.notifications?.promoOffers !== false,
+      chatMessages: c.notifications?.chatMessages !== false,
+      soundEnabled: c.notifications?.soundEnabled !== false,
+      smsWhatsapp: c.notifications?.smsWhatsapp !== false
+    }
+  };
+}
+
+function generateUniqueClientUsername(db, fullName, email) {
+  const baseRaw = (fullName || (email ? email.split("@")[0] : "client"))
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 24) || "client";
+  const taken = new Set(
+    (db.customers || []).map((c) => String(c.username || "").trim().toLowerCase()).filter(Boolean)
+  );
+  if (!taken.has(baseRaw)) return baseRaw;
+  let n = 1;
+  while (taken.has(`${baseRaw}${n}`)) n += 1;
+  return `${baseRaw}${n}`;
+}
+
+function generateUniqueAccountNumber(db) {
+  const existing = new Set((db.customers || []).map((c) => String(c.accountNumber || "").toUpperCase()));
+  for (let i = 0; i < 40; i += 1) {
+    const candidate = `3M-CLI-${Math.floor(1000 + Math.random() * 9000)}`;
+    if (!existing.has(candidate)) return candidate;
+  }
+  return `3M-CLI-${Date.now().toString().slice(-6)}`;
+}
+
+function createClientSession(db, customer, rememberMe = false) {
+  db.clientSessions = Array.isArray(db.clientSessions) ? db.clientSessions : [];
+  const nowMs = Date.now();
+  // Prune expired sessions
+  db.clientSessions = db.clientSessions.filter((s) => s && s.expiresAtMs > nowMs).slice(-500);
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const ttlMs = rememberMe ? 30 * 24 * 3600 * 1000 : 12 * 3600 * 1000;
+  db.clientSessions.push({
+    tokenHash: sha256Hex(rawToken),
+    accountNumber: customer.accountNumber,
+    customerId: customer.id,
+    rememberMe: Boolean(rememberMe),
+    createdAt: new Date(nowMs).toISOString(),
+    expiresAtMs: nowMs + ttlMs
+  });
+  return { token: rawToken, expiresAt: new Date(nowMs + ttlMs).toISOString(), rememberMe: Boolean(rememberMe) };
+}
+
+function getBearerToken(req) {
+  const h = String(req.headers.authorization || "");
+  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+}
+
+app.post("/api/client/auth/register", (req, res) => {
+  const body = req.body || {};
+  const fullName = String(body.name || body.fullName || "").trim().slice(0, 120);
+  const email = String(body.email || "").trim().toLowerCase().slice(0, 160);
+  const phone = String(body.phone || "").trim().slice(0, 40);
+  const password = String(body.password || "");
+  const confirmPassword = String(body.confirmPassword || body.confirm_password || "");
+  const termsAccepted = Boolean(body.termsAccepted);
+  const rememberMe = Boolean(body.rememberMe);
+  const city = String(body.city || "Yaoundé").trim().slice(0, 80);
+
+  if (fullName.length < 2) {
+    return res.status(400).json({ error: "Veuillez indiquer votre nom complet (au moins 2 caractères)." });
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return res.status(400).json({ error: "Veuillez saisir une adresse e-mail valide." });
+  }
+  if (phone.replace(/\D/g, "").length < 8) {
+    return res.status(400).json({ error: "Veuillez saisir un numéro de téléphone valide." });
+  }
+  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return res.status(400).json({ error: "Le mot de passe doit contenir au moins 8 caractères avec des lettres et des chiffres." });
+  }
+  if (confirmPassword && password !== confirmPassword) {
+    return res.status(400).json({ error: "Les deux mots de passe ne correspondent pas." });
+  }
+  if (!termsAccepted) {
+    return res.status(400).json({ error: "Veuillez accepter les conditions générales d'utilisation." });
+  }
+
+  const db = readDb();
+  db.customers = db.customers || [];
+  const phoneDigits = phone.replace(/\D/g, "");
+  const phoneTail = phoneDigits.slice(-8);
+
+  const duplicateEmail = db.customers.find((c) => String(c.email || "").trim().toLowerCase() === email);
+  if (duplicateEmail) {
+    return res.status(409).json({ error: "Un compte client existe déjà avec cette adresse e-mail." });
+  }
+  const duplicatePhone = db.customers.find((c) => {
+    const d = String(c.phone || "").replace(/\D/g, "");
+    return d.length >= 8 && d.slice(-8) === phoneTail;
+  });
+  if (duplicatePhone) {
+    return res.status(409).json({ error: "Un compte client existe déjà avec ce numéro de téléphone." });
+  }
+
+  const now = new Date().toISOString();
+  const verificationCode = String(Math.floor(100000 + Math.random() * 900000));
+  const customer = {
+    id: `CUST-${Date.now().toString().slice(-6)}`,
+    accountNumber: generateUniqueAccountNumber(db),
+    name: fullName,
+    username: generateUniqueClientUsername(db, fullName, email),
+    email,
+    phone,
+    city,
+    address: "",
+    avatar: "",
+    language: String(body.language || "fr").slice(0, 12),
+    hourFormat: "24-hour",
+    role: "client",
+    status: "Actif VIP",
+    tier: "Bronze VIP",
+    termsAcceptedAt: now,
+    emailVerified: false,
+    verificationCodeHash: sha256Hex(verificationCode),
+    verificationCodeExpiresAt: Date.now() + 24 * 3600 * 1000,
+    passwordHash: hashClientPassword(password),
+    notifications: {
+      bookingUpdates: true,
+      promoOffers: true,
+      chatMessages: true,
+      soundEnabled: true,
+      smsWhatsapp: true
+    },
+    totalBookings: 0,
+    totalSpent: 0,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  db.customers.unshift(customer);
+  const sess = createClientSession(db, customer, rememberMe);
+  writeDb(db);
+
+  res.status(201).json({
+    success: true,
+    token: sess.token,
+    expiresAt: sess.expiresAt,
+    rememberMe: sess.rememberMe,
+    emailVerificationRequired: true,
+    client: sanitizeClientPublic(customer)
+  });
+});
+
+app.post("/api/client/auth/login", (req, res) => {
+  const body = req.body || {};
+  const identifier = String(body.identifier || body.email || body.username || "").trim();
+  const password = String(body.password || "");
+  const rememberMe = Boolean(body.rememberMe);
+
+  if (!identifier || !password) {
+    return res.status(400).json({ error: "Veuillez saisir votre identifiant et votre mot de passe." });
+  }
+
+  const db = readDb();
+  db.customers = db.customers || [];
+  const lower = identifier.toLowerCase();
+  const digits = identifier.replace(/\D/g, "");
+  const tail = digits.length >= 8 ? digits.slice(-8) : "";
+
+  const idx = db.customers.findIndex((c) => {
+    const cEmail = String(c.email || "").trim().toLowerCase();
+    const cUser = String(c.username || "").trim().toLowerCase();
+    const cAcct = String(c.accountNumber || "").trim().toLowerCase();
+    const cDigits = String(c.phone || "").replace(/\D/g, "");
+    return (
+      (cEmail && cEmail === lower) ||
+      (cUser && cUser === lower) ||
+      (cAcct && cAcct === lower) ||
+      (tail && cDigits.length >= 8 && cDigits.slice(-8) === tail)
+    );
+  });
+
+  if (idx === -1) {
+    return res.status(401).json({ error: "Identifiant ou mot de passe incorrect." });
+  }
+
+  const customer = db.customers[idx];
+  if (customer.status === "Suspendu" || customer.status === "Désactivé") {
+    return res.status(403).json({ error: "Ce compte client est suspendu. Contactez notre support." });
+  }
+
+  let valid = false;
+  if (customer.passwordHash) {
+    valid = verifyClientPassword(password, customer.passwordHash);
+  } else if (customer.password && String(customer.password) === password) {
+    // Seamless upgrade of legacy plaintext password to scrypt hash
+    valid = true;
+    customer.passwordHash = hashClientPassword(password);
+    delete customer.password;
+  }
+
+  if (!valid) {
+    return res.status(401).json({ error: "Identifiant ou mot de passe incorrect." });
+  }
+
+  customer.lastLoginAt = new Date().toISOString();
+  const sess = createClientSession(db, customer, rememberMe);
+  writeDb(db);
+
+  res.json({
+    success: true,
+    token: sess.token,
+    expiresAt: sess.expiresAt,
+    rememberMe: sess.rememberMe,
+    client: sanitizeClientPublic(customer)
+  });
+});
+
+app.post("/api/client/auth/google", (req, res) => {
+  const body = req.body || {};
+  const email = String(body.email || "").trim().toLowerCase().slice(0, 160);
+  const name = String(body.name || "").trim().slice(0, 120);
+  const uid = String(body.uid || "").trim().slice(0, 128);
+  const avatar = sanitizeAvatar(body.avatar || body.photoURL || "");
+  const rememberMe = body.rememberMe !== false;
+
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return res.status(400).json({ error: "Adresse e-mail Google invalide." });
+  }
+
+  const db = readDb();
+  db.customers = db.customers || [];
+  const now = new Date().toISOString();
+  let idx = db.customers.findIndex((c) => String(c.email || "").trim().toLowerCase() === email);
+  let customer;
+
+  if (idx >= 0) {
+    customer = {
+      ...db.customers[idx],
+      name: db.customers[idx].name || name || email.split("@")[0],
+      googleUid: uid || db.customers[idx].googleUid || "",
+      avatar: db.customers[idx].avatar || avatar || "",
+      emailVerified: true,
+      lastLoginAt: now,
+      updatedAt: now
+    };
+    db.customers[idx] = customer;
+  } else {
+    customer = {
+      id: `CUST-${Date.now().toString().slice(-6)}`,
+      accountNumber: generateUniqueAccountNumber(db),
+      name: name || email.split("@")[0],
+      username: generateUniqueClientUsername(db, name, email),
+      email,
+      phone: String(body.phone || "").trim().slice(0, 40),
+      city: "Yaoundé",
+      address: "",
+      avatar: avatar || "",
+      language: String(body.language || "fr").slice(0, 12),
+      hourFormat: "24-hour",
+      role: "client",
+      googleUid: uid,
+      emailVerified: true,
+      status: "Actif VIP",
+      tier: "Bronze VIP",
+      notifications: {
+        bookingUpdates: true,
+        promoOffers: true,
+        chatMessages: true,
+        soundEnabled: true,
+        smsWhatsapp: true
+      },
+      totalBookings: 0,
+      totalSpent: 0,
+      createdAt: now,
+      lastLoginAt: now,
+      updatedAt: now
+    };
+    db.customers.unshift(customer);
+  }
+
+  const sess = createClientSession(db, customer, rememberMe);
+  writeDb(db);
+
+  res.json({
+    success: true,
+    token: sess.token,
+    expiresAt: sess.expiresAt,
+    rememberMe: sess.rememberMe,
+    client: sanitizeClientPublic(customer)
+  });
+});
+
+app.get("/api/client/auth/me", (req, res) => {
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: "Session absente." });
+  const db = readDb();
+  const h = sha256Hex(token);
+  const sess = (db.clientSessions || []).find((s) => s.tokenHash === h && s.expiresAtMs > Date.now());
+  if (!sess) return res.status(401).json({ error: "Session expirée ou invalide." });
+  const customer = (db.customers || []).find(
+    (c) => c.accountNumber === sess.accountNumber || c.id === sess.customerId
+  );
+  if (!customer) return res.status(401).json({ error: "Compte introuvable." });
+  res.json({ success: true, client: sanitizeClientPublic(customer) });
+});
+
+app.post("/api/client/auth/logout", (req, res) => {
+  const token = getBearerToken(req);
+  if (token) {
+    const db = readDb();
+    const h = sha256Hex(token);
+    db.clientSessions = (db.clientSessions || []).filter((s) => s.tokenHash !== h);
+    writeDb(db);
+  }
+  res.json({ success: true });
+});
+
+app.post("/api/client/auth/verify-email", (req, res) => {
+  const body = req.body || {};
+  const email = String(body.email || "").trim().toLowerCase();
+  const code = String(body.code || "").trim();
+  if (!email || !code) return res.status(400).json({ error: "E-mail et code requis." });
+
+  const db = readDb();
+  const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
+  if (!customer || !customer.verificationCodeHash) {
+    return res.status(400).json({ error: "Code de vérification invalide ou expiré." });
+  }
+  if (customer.verificationCodeExpiresAt && customer.verificationCodeExpiresAt < Date.now()) {
+    return res.status(400).json({ error: "Ce code a expiré. Demandez un nouveau code." });
+  }
+  if (sha256Hex(code) !== customer.verificationCodeHash) {
+    return res.status(400).json({ error: "Code de vérification incorrect." });
+  }
+  customer.emailVerified = true;
+  delete customer.verificationCodeHash;
+  delete customer.verificationCodeExpiresAt;
+  writeDb(db);
+  res.json({ success: true, client: sanitizeClientPublic(customer) });
+});
+
+app.post("/api/client/auth/resend-verification", (req, res) => {
+  const email = String((req.body || {}).email || "").trim().toLowerCase();
+  if (!email) return res.status(400).json({ error: "Adresse e-mail requise." });
+  const db = readDb();
+  const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
+  if (customer && !customer.emailVerified) {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    customer.verificationCodeHash = sha256Hex(code);
+    customer.verificationCodeExpiresAt = Date.now() + 24 * 3600 * 1000;
+    writeDb(db);
+  }
+  res.json({ success: true, message: "Si un compte non vérifié correspond, un nouveau code de vérification a été généré." });
+});
+
+app.post("/api/client/auth/forgot-password", (req, res) => {
+  const email = String((req.body || {}).email || "").trim().toLowerCase();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return res.status(400).json({ error: "Veuillez saisir une adresse e-mail valide." });
+  }
+  const db = readDb();
+  const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
+  if (customer) {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    customer.resetCodeHash = sha256Hex(code);
+    customer.resetCodeExpiresAt = Date.now() + 30 * 60 * 1000; // 30 minutes
+    writeDb(db);
+  }
+  // Never reveal whether email exists
+  res.json({
+    success: true,
+    message: "Si un compte client correspond à cet e-mail, un code de réinitialisation a été envoyé."
+  });
+});
+
+app.post("/api/client/auth/reset-password", (req, res) => {
+  const body = req.body || {};
+  const email = String(body.email || "").trim().toLowerCase();
+  const code = String(body.code || "").trim();
+  const password = String(body.password || "");
+  if (!email || !code || !password) {
+    return res.status(400).json({ error: "Tous les champs sont requis." });
+  }
+  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return res.status(400).json({ error: "Le nouveau mot de passe doit contenir au moins 8 caractères avec des lettres et des chiffres." });
+  }
+  const db = readDb();
+  const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
+  if (!customer || !customer.resetCodeHash || customer.resetCodeExpiresAt < Date.now() || sha256Hex(code) !== customer.resetCodeHash) {
+    return res.status(400).json({ error: "Code de réinitialisation invalide ou expiré." });
+  }
+  customer.passwordHash = hashClientPassword(password);
+  delete customer.password;
+  delete customer.resetCodeHash;
+  delete customer.resetCodeExpiresAt;
+  // Invalidate existing sessions on password reset
+  db.clientSessions = (db.clientSessions || []).filter((s) => s.accountNumber !== customer.accountNumber);
+  writeDb(db);
+  res.json({ success: true, message: "Votre mot de passe a été réinitialisé. Vous pouvez vous connecter." });
+});
+
+// Public client profile sync (create / update personal info + avatar + notification prefs across customers, existing chats & bookings)
 app.post("/api/clients/sync-profile", (req, res) => {
   const body = req.body || {};
   const accountNumber = String(body.accountNumber || body.clientId || "").trim();
@@ -2356,6 +2800,13 @@ app.post("/api/clients/sync-profile", (req, res) => {
   const previousEmail = String(body.previousEmail || "").trim().toLowerCase();
   const previousPhone = String(body.previousPhone || "").replace(/\D/g, "");
   const avatar = sanitizeAvatar(body.avatar);
+  const notifications = body.notifications && typeof body.notifications === "object" ? {
+    bookingUpdates: body.notifications.bookingUpdates !== false,
+    promoOffers: body.notifications.promoOffers !== false,
+    chatMessages: body.notifications.chatMessages !== false,
+    soundEnabled: body.notifications.soundEnabled !== false,
+    smsWhatsapp: body.notifications.smsWhatsapp !== false
+  } : undefined;
 
   if (!accountNumber && !email && !phone && !guestId) {
     return res.status(400).json({ error: "Identifiant client requis." });
@@ -2407,6 +2858,7 @@ app.post("/api/clients/sync-profile", (req, res) => {
       ...(address ? { address } : {}),
       ...(language ? { language } : {}),
       ...(avatar !== undefined ? { avatar } : {}),
+      ...(notifications ? { notifications } : {}),
       updatedAt: now
     };
   } else {
@@ -2421,6 +2873,7 @@ app.post("/api/clients/sync-profile", (req, res) => {
       address,
       language: language || "fr",
       avatar: avatar || "",
+      ...(notifications ? { notifications } : {}),
       status: "Actif VIP",
       createdAt: now,
       updatedAt: now
