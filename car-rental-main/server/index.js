@@ -2901,6 +2901,9 @@ app.post("/api/client/auth/google", (req, res) => {
     customer = {
       ...db.customers[idx],
       name: db.customers[idx].name || name || email.split("@")[0],
+      email: db.customers[idx].email || email,
+      googleEmail: email,
+      provider: "google",
       googleUid: uid || db.customers[idx].googleUid || "",
       avatar: db.customers[idx].avatar || avatar || "",
       emailVerified: true,
@@ -2915,6 +2918,8 @@ app.post("/api/client/auth/google", (req, res) => {
       name: name || email.split("@")[0],
       username: generateUniqueClientUsername(db, name, email),
       email,
+      googleEmail: email,
+      provider: "google",
       phone: String(body.phone || "").trim().slice(0, 40),
       city: "Yaoundé",
       address: "",

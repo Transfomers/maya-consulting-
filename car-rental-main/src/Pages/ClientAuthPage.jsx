@@ -195,14 +195,17 @@ function ClientAuthPage({ mode = "login" }) {
     setGoogleBusy(true);
     try {
       const user = await googleLogin();
+      const gEmail = (user?.email || user?.providerData?.[0]?.email || "").trim().toLowerCase();
+      const gName = (user?.displayName || user?.providerData?.[0]?.displayName || "").trim();
+      const gPhoto = user?.photoURL || user?.providerData?.[0]?.photoURL || "";
       const res = await fetch(`${API_BASE}/client/auth/google`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           uid: user?.uid || "",
-          email: user?.email || "",
-          name: user?.displayName || "",
-          photoURL: user?.photoURL || "",
+          email: gEmail,
+          name: gName,
+          photoURL: gPhoto,
           rememberMe: true,
           language: lang
         })
@@ -212,6 +215,12 @@ function ClientAuthPage({ mode = "login" }) {
         setError(data?.error || L("La connexion Google a échoué.", "Google sign-in failed."));
         return;
       }
+      data.client = {
+        ...data.client,
+        email: data.client.email || gEmail,
+        googleEmail: data.client.googleEmail || gEmail,
+        provider: "google"
+      };
       finishClientSession(data, true);
       navigate("/account/dashboard", { replace: true });
     } catch (err) {

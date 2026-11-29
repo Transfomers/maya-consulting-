@@ -129,7 +129,7 @@ function AccountPage() {
       }).catch(() => {});
       setFavoriteIds(getFavoriteCarIds(client));
       setEditUsername(client.username || client.name || "");
-      setEditEmail(client.email || "");
+      setEditEmail(client.email || client.googleEmail || "");
       setEditPassword("");
       setEditConfirmPassword("");
       setEditLanguage(client.language || "system");
@@ -263,36 +263,67 @@ function AccountPage() {
     setGoogleLoading(true);
     try {
       const user = await googleLogin();
-      const email = (user?.email || "").trim();
-      const displayName = (user?.displayName || (email ? email.split("@")[0] : "Client VIP 3M")).trim();
+      const email = (user?.email || user?.providerData?.[0]?.email || "").trim().toLowerCase();
+      const displayName = (user?.displayName || user?.providerData?.[0]?.displayName || (email ? email.split("@")[0] : "Client VIP 3M")).trim();
       const phone = (user?.phoneNumber || "").trim();
-      const avatar = user?.photoURL || "";
+      const avatar = user?.photoURL || user?.providerData?.[0]?.photoURL || "";
 
-      let account = email ? authenticateClient(email, "") : null;
-      if (!account) {
-        account = registerClientAccount({
-          name: displayName,
-          username: displayName,
-          email,
-          phone,
-          password: "",
-          city: "Yaoundé",
-          avatar,
-          provider: "google",
-          firebaseUid: user?.uid || "",
-          language: "",
-          hourFormat: "24-hour"
+      let account = null;
+      try {
+        const res = await fetch(`${API_BASE}/client/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: user?.uid || "",
+            email,
+            name: displayName,
+            phone,
+            photoURL: avatar,
+            rememberMe: true,
+            language: lang
+          })
         });
-      } else {
-        const merged = {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.client) {
+          account = {
+            ...data.client,
+            email: data.client.email || email,
+            googleEmail: data.client.googleEmail || email,
+            provider: "google"
+          };
+          setCurrentClient(account);
+          try {
+            if (data.token) localStorage.setItem("3m_client_session_token", data.token);
+            localStorage.setItem("3m_vip_account", JSON.stringify(account));
+          } catch (_) {}
+        }
+      } catch (_) {}
+
+      if (!account) {
+        account = email ? authenticateClient(email, "") : null;
+        if (!account) {
+          account = registerClientAccount({
+            name: displayName,
+            username: displayName,
+            email,
+            phone,
+            password: "",
+            city: "Yaoundé",
+            avatar,
+            language: "",
+            hourFormat: "24-hour"
+          });
+        }
+        account = {
           ...account,
           name: account.name || displayName,
+          email: email || account.email || "",
+          googleEmail: email || account.googleEmail || account.email || "",
           avatar: account.avatar || avatar,
-          provider: account.provider || "google",
+          provider: "google",
           firebaseUid: user?.uid || account.firebaseUid
         };
-        setCurrentClient(merged);
-        account = merged;
+        setCurrentClient(account);
       }
 
       try {
@@ -1113,6 +1144,29 @@ function AccountPage() {
                             <div style={{ fontSize: "1.2rem", color: "#94a3b8", marginTop: "0.5rem" }}>
                               {client.accountNumber || client.id} &bull; {client.tier || "Bronze VIP"}
                             </div>
+                            {(client.provider === "google" || client.googleUid || client.googleEmail) && (client.googleEmail || client.email) && (
+                              <div
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "0.6rem",
+                                  marginTop: "0.65rem",
+                                  padding: "0.4rem 0.9rem",
+                                  borderRadius: "999px",
+                                  background: "#f1f5f9",
+                                  border: "1px solid #e2e8f0",
+                                  fontSize: "1.25rem",
+                                  color: "#1e293b",
+                                  fontWeight: 600
+                                }}
+                              >
+                                <img src="/google.svg" alt="Google" style={{ width: "16px", height: "16px" }} />
+                                <span>
+                                  {isFr ? "Compte Google :" : "Google account:"}{" "}
+                                  <strong>{client.googleEmail || client.email}</strong>
+                                </span>
+                              </div>
+                            )}
                           </div>
                         </div>
 
