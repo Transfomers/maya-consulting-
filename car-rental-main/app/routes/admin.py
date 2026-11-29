@@ -2238,6 +2238,70 @@ def edit_user(id):
         is_super_admin=(current_user.role == 'super_admin'),
     )
 
+
+@admin.route('/admin/visitors/<visitor_id>/correct', methods=['POST'])
+@login_required
+@admin_required
+@csrf_protect
+def admin_correct_visitor_attribute(visitor_id):
+    field = (request.form.get('field') or '').strip()
+    value = (request.form.get('value') or '').strip()
+    verified = request.form.get('verified') == '1'
+    redirect_user_id = request.form.get('user_id', type=int)
+
+    allowed = {'fullName', 'phone', 'email', 'companyName', 'companyWebsite'}
+    if field not in allowed or not value:
+        flash("Champ ou valeur de correction invalide.", "danger")
+        return redirect(url_for('admin.edit_user', id=redirect_user_id) if redirect_user_id else url_for('admin.users'))
+
+    if field in {'email', 'phone'} and current_user.role != 'super_admin':
+        flash("Seul le Super Administrateur peut modifier un email ou téléphone vérifié.", "danger")
+        return redirect(url_for('admin.edit_user', id=redirect_user_id) if redirect_user_id else url_for('admin.users'))
+
+    try:
+        import json as _json
+        db_path = current_app.config['EXPRESS_DB_JSON']
+        if os.path.exists(db_path):
+            with open(db_path, 'r', encoding='utf-8') as f:
+                exp_db = _json.load(f)
+            vprofiles = exp_db.get('visitorProfiles', [])
+            vp = next((v for v in vprofiles if v.get('visitorId') == visitor_id or v.get('clientId') == visitor_id), None)
+            if vp:
+                now_iso = datetime.utcnow().isoformat() + 'Z'
+                attrs = vp.setdefault('identityAttributes', {})
+                old_val = (attrs.get(field) or {}).get('value', '')
+                attrs[field] = {
+                    'value': value,
+                    'source': 'admin_manual',
+                    'verificationStatus': 'verified' if verified else 'unverified',
+                    'updatedAt': now_iso,
+                }
+                hist = vp.setdefault('profileHistory', [])
+                hist.insert(0, {
+                    'timestamp': now_iso,
+                    'actor': f"admin:{current_user.username}",
+                    'action': 'admin_correction',
+                    'field': field,
+                    'oldValue': old_val,
+                    'newValue': value,
+                    'source': 'admin_manual',
+                    'verificationStatus': 'verified' if verified else 'unverified',
+                })
+                vp['profileHistory'] = hist[:60]
+                vp['lastActivity'] = now_iso
+                with atomic_write(db_path) as f:
+                    _json.dump(exp_db, f, indent=2, ensure_ascii=False)
+                log_audit("VISITOR_IDENTITY_CORRECTED", "VisitorProfile", redirect_user_id or 0,
+                          f"Corrected {field} on {visitor_id} (verified={verified})")
+                flash(f"Attribut '{field}' mis à jour avec journalisation d'audit.", "success")
+            else:
+                flash("Profil visiteur introuvable.", "warning")
+    except Exception as e:
+        current_app.logger.warning(f"admin_correct_visitor_attribute error: {e}")
+        flash("Erreur lors de la mise à jour de l'attribut visiteur.", "danger")
+
+    return redirect(url_for('admin.edit_user', id=redirect_user_id) if redirect_user_id else url_for('admin.users'))
+
 @admin.route('/admin/user/toggle_status/<int:id>', methods=['POST'])
 @login_required
 @admin_required

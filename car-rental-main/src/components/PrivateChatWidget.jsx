@@ -2,6 +2,13 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { getCurrentClient } from "../utils/customerAccounts";
 import { API_BASE } from "../config/api";
 import { playNotificationChime } from "../utils/notificationSound";
+import {
+  getStoredVisitorProfile,
+  enrichVisitorIdentity,
+  respondToVisitorSuggestion,
+  requestVisitorPhoneOtp,
+  verifyVisitorPhoneOtp
+} from "../utils/visitorRecognition";
 import "./PrivateChatWidget.css";
 import ChatAttachment from "./ChatAttachment";
 import useLiveLocation from "../hooks/useLiveLocation";
@@ -88,28 +95,56 @@ function PrivateChatWidget() {
 
   // Retrieve current client or guest session (reactively updated when profile changes)
   const [client, setClientState] = useState(() => getCurrentClient());
+  const [visitorProfile, setVisitorProfile] = useState(() => getStoredVisitorProfile());
+  const [showEnrichPanel, setShowEnrichPanel] = useState(false);
+  const [guestCompany, setGuestCompany] = useState("");
+  const [enrichConsent, setEnrichConsent] = useState(false);
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [enrichMsg, setEnrichMsg] = useState("");
+  const [enrichBusy, setEnrichBusy] = useState(false);
+
   useEffect(() => {
     const onAuthChanged = (e) => {
       setClientState(e?.detail !== undefined ? e.detail : getCurrentClient());
     };
+    const onVisitorUpdated = (e) => {
+      const vp = e?.detail || getStoredVisitorProfile();
+      setVisitorProfile(vp);
+      if (vp?.identityAttributes?.fullName?.value && !guestName) {
+        setGuestName(vp.identityAttributes.fullName.value);
+      }
+      if (vp?.identityAttributes?.phone?.value && !guestPhone) {
+        setGuestPhone(vp.identityAttributes.phone.value);
+      }
+      if (vp?.identityAttributes?.email?.value && !guestEmail) {
+        setGuestEmail(vp.identityAttributes.email.value);
+      }
+    };
     window.addEventListener("3m-client-auth-changed", onAuthChanged);
     window.addEventListener("storage", onAuthChanged);
+    window.addEventListener("3m-visitor-updated", onVisitorUpdated);
     return () => {
       window.removeEventListener("3m-client-auth-changed", onAuthChanged);
       window.removeEventListener("storage", onAuthChanged);
+      window.removeEventListener("3m-visitor-updated", onVisitorUpdated);
     };
-  }, []);
-  // Identifiant invité propre à cet appareil (conservé après connexion pour relier la conversation)
+  }, [guestName, guestPhone, guestEmail]);
+  // Identifiant invité propre à cet appareil (privilégie visitorId première partie)
   const guestId = (function () {
     let gid = localStorage.getItem("3m_guest_chat_id");
+    if (!gid && visitorProfile?.visitorId) {
+      gid = visitorProfile.visitorId;
+      localStorage.setItem("3m_guest_chat_id", gid);
+    }
     if (!gid) {
       gid = "GUEST-" + Math.floor(100000 + Math.random() * 900000);
       localStorage.setItem("3m_guest_chat_id", gid);
     }
     return gid;
   })();
-  // Client connecté : son n° de compte (même conversation sur tous ses appareils) ; sinon l'invité
-  const clientId = client?.accountNumber || guestId;
+  // Client connecté : son n° de compte ; sinon client vérifié OTP ; sinon visiteur/invité
+  const clientId = client?.accountNumber || visitorProfile?.clientId || guestId;
 
   const displayName = client?.name || guestName || "Client Invité VIP";
   const displayPhone = client?.phone || guestPhone || "";
@@ -617,9 +652,120 @@ function PrivateChatWidget() {
             {client ? (
               <span className="chat-badge-vip">Compte {client.tier || "VIP"}</span>
             ) : (
-              <span className="chat-badge-guest">Invité</span>
+              <button
+                type="button"
+                className="chat-badge-guest"
+                style={{ border: "1px solid rgba(226,7,19,0.3)", cursor: "pointer", background: "#fff5f5", color: "#b91c1c" }}
+                onClick={() => setShowEnrichPanel((v) => !v)}
+                title="Compléter ou vérifier votre profil visiteur (facultatif)"
+              >
+                {visitorProfile?.state === "phone_verified_client"
+                  ? "Vérifié OTP"
+                  : visitorProfile?.state === "returning_visitor"
+                  ? "De retour · Profil"
+                  : "Invité · Profil"}
+              </button>
             )}
           </div>
+
+          {/* Optional Progressive Identity Enrichment & OTP Verification Drawer (Guests only) */}
+          {!client && showEnrichPanel && (
+            <div style={{ padding: "10px 14px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0", fontSize: "1.18rem" }}>
+              <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span>Identification volontaire &amp; OTP</span>
+                <button type="button" onClick={() => setShowEnrichPanel(false)} style={{ border: 0, background: "transparent", cursor: "pointer", color: "#64748b", fontSize: "1.3rem" }}>&times;</button>
+              </div>
+              {(visitorProfile?.pendingSuggestions || []).length > 0 && (
+                <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", padding: "8px", marginBottom: "8px" }}>
+                  {visitorProfile.pendingSuggestions.map((sug) => (
+                    <div key={sug.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                      <span>Suggestion ({sug.source}) : <strong>{sug.value}</strong> <em>(non vérifié)</em></span>
+                      <div style={{ display: "flex", gap: "4px" }}>
+                        <button type="button" onClick={async () => { const r = await respondToVisitorSuggestion(sug.id, "confirm"); if (r.profile) setVisitorProfile(r.profile); }} style={{ border: 0, background: "#16a34a", color: "#fff", borderRadius: "6px", padding: "2px 8px", cursor: "pointer", fontSize: "1.1rem" }}>Confirmer</button>
+                        <button type="button" onClick={async () => { const r = await respondToVisitorSuggestion(sug.id, "reject"); if (r.profile) setVisitorProfile(r.profile); }} style={{ border: "1px solid #cbd5e1", background: "#fff", color: "#334155", borderRadius: "6px", padding: "2px 8px", cursor: "pointer", fontSize: "1.1rem" }}>Refuser</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", marginBottom: "6px" }}>
+                <input type="text" placeholder="Nom complet" value={guestName} onChange={(e) => setGuestName(e.target.value)} style={{ padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "1.15rem" }} />
+                <input type="tel" placeholder="Téléphone" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} style={{ padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "1.15rem" }} />
+                <input type="email" placeholder="Email (facultatif)" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} style={{ padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "1.15rem" }} />
+                <input type="text" placeholder="Entreprise (facultatif)" value={guestCompany} onChange={(e) => setGuestCompany(e.target.value)} style={{ padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "1.15rem" }} />
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "1.08rem", color: "#475569", marginBottom: "6px", cursor: "pointer" }}>
+                <input type="checkbox" checked={enrichConsent} onChange={(e) => setEnrichConsent(e.target.checked)} />
+                <span>J'accepte l'enrichissement optionnel de mon profil</span>
+              </label>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  disabled={enrichBusy}
+                  onClick={async () => {
+                    setEnrichBusy(true);
+                    setEnrichMsg("");
+                    try {
+                      const r = await enrichVisitorIdentity({ fullName: guestName, phone: guestPhone, email: guestEmail, companyName: guestCompany, consentEnrichment: enrichConsent });
+                      if (r.profile) setVisitorProfile(r.profile);
+                      setEnrichMsg(r.ok ? "Profil mis à jour." : (r.error || "Erreur."));
+                    } finally { setEnrichBusy(false); }
+                  }}
+                  style={{ border: 0, background: "#0b0d12", color: "#fff", borderRadius: "6px", padding: "5px 10px", fontWeight: 600, cursor: "pointer", fontSize: "1.1rem" }}
+                >
+                  Enregistrer
+                </button>
+                {guestPhone.replace(/[^0-9]/g, "").length >= 8 && visitorProfile?.state !== "phone_verified_client" && (
+                  <button
+                    type="button"
+                    disabled={enrichBusy}
+                    onClick={async () => {
+                      setEnrichBusy(true);
+                      setEnrichMsg("");
+                      try {
+                        const r = await requestVisitorPhoneOtp(guestPhone);
+                        if (r.ok) {
+                          setOtpRequested(true);
+                          setEnrichMsg(r.devHintCode ? `Code OTP envoyé (test: ${r.devHintCode})` : "Code OTP envoyé.");
+                        } else {
+                          setEnrichMsg(r.error || "Impossible d'envoyer l'OTP.");
+                        }
+                      } finally { setEnrichBusy(false); }
+                    }}
+                    style={{ border: 0, background: "#E20713", color: "#fff", borderRadius: "6px", padding: "5px 10px", fontWeight: 600, cursor: "pointer", fontSize: "1.1rem" }}
+                  >
+                    Vérifier n° (OTP)
+                  </button>
+                )}
+              </div>
+              {otpRequested && (
+                <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+                  <input type="text" maxLength={6} placeholder="Code OTP 6 chiffres" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} style={{ flex: 1, padding: "5px 8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "1.15rem" }} />
+                  <button
+                    type="button"
+                    disabled={enrichBusy}
+                    onClick={async () => {
+                      setEnrichBusy(true);
+                      try {
+                        const r = await verifyVisitorPhoneOtp(otpCode);
+                        if (r.ok) {
+                          setOtpRequested(false);
+                          setOtpCode("");
+                          setEnrichMsg(`Numéro vérifié ! ID Client : ${r.clientId}`);
+                        } else {
+                          setEnrichMsg(r.error || "Code incorrect.");
+                        }
+                      } finally { setEnrichBusy(false); }
+                    }}
+                    style={{ border: 0, background: "#16a34a", color: "#fff", borderRadius: "6px", padding: "5px 10px", fontWeight: 700, cursor: "pointer", fontSize: "1.1rem" }}
+                  >
+                    Valider OTP
+                  </button>
+                </div>
+              )}
+              {enrichMsg && <div style={{ marginTop: "5px", color: "#0f172a", fontWeight: 600, fontSize: "1.1rem" }}>{enrichMsg}</div>}
+            </div>
+          )}
 
           {/* Attached Vehicle Preview Bar */}
           {attachedCar && (

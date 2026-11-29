@@ -140,7 +140,7 @@
                 {% endif %}
 
                 {% if is_super_admin and visitor_profile.get('profileHistory') %}
-                <div>
+                <div class="mb-3">
                     <div class="fw-bold small text-muted text-uppercase mb-2">Historique d'audit du profil</div>
                     <div class="list-group list-group-flush small">
                         {% for h in visitor_profile.get('profileHistory', [])[:6] %}
@@ -152,6 +152,38 @@
                     </div>
                 </div>
                 {% endif %}
+
+                <!-- Authorized Admin Profile Correction with Audit Trail -->
+                <form method="POST" action="{{ url_for('admin.admin_correct_visitor_attribute', visitor_id=visitor_profile.get('visitorId')) }}" class="pt-3 border-top">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="user_id" value="{{ user.id }}">
+                    <div class="fw-bold small text-muted text-uppercase mb-2">Correction autorisée d'attribut (avec audit)</div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-3">
+                            <select name="field" class="form-select form-select-sm" required>
+                                <option value="fullName">Nom complet</option>
+                                <option value="companyName">Entreprise</option>
+                                <option value="companyWebsite">Site web</option>
+                                {% if is_super_admin %}
+                                <option value="phone">Téléphone</option>
+                                <option value="email">Email</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-5">
+                            <input type="text" name="value" class="form-control form-control-sm" placeholder="Nouvelle valeur..." required>
+                        </div>
+                        <div class="col-6 col-sm-2">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" name="verified" value="1" id="corrVerified">
+                                <label class="form-check-label small" for="corrVerified">Vérifié</label>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-2">
+                            <button type="submit" class="btn btn-sm btn-primary w-100 rounded-pill fw-semibold">Corriger</button>
+                        </div>
+                    </div>
+                </form>
             </div>
             {% endif %}
 
