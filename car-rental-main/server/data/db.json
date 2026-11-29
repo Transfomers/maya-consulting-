@@ -199,6 +199,32 @@
       ]
     },
     {
+      "id": "bus-11",
+      "name": "Toyota Hiace Minibus",
+      "model": "Hiace Grand Cabin 15 places",
+      "brand": "Toyota",
+      "mark": "Toyota",
+      "category": "Minibus / Van",
+      "price": "90 000 FCFA / jour",
+      "pricePerDay": 90000,
+      "seats": "15 places",
+      "transmission": "Manuelle",
+      "status": "Disponible",
+      "plate": "CE-HIACE-15",
+      "img": "/images/cars/flotte/hiace-front.webp",
+      "image": "/images/cars/flotte/hiace-front.webp",
+      "photos": [
+        "/images/cars/flotte/hiace-front.webp",
+        "/images/cars/flotte/hiace-rear.webp"
+      ],
+      "isPromo": false,
+      "description": "Toyota Hiace Grand Cabin toit haut — transport de groupes, délégations, transferts aéroport & excursions.",
+      "photoLabels": [
+        "Vue 3/4 Avant",
+        "Vue 3/4 Arrière & Profil"
+      ]
+    },
+    {
       "id": "bus-2",
       "name": "Toyota Land Cruiser V8 LC300 VIP",
       "model": "Land Cruiser V8 LC300 VIP",
