@@ -139,6 +139,36 @@
       ]
     },
     {
+      "id": "bus-9",
+      "name": "Range Rover R-Dynamic",
+      "model": "Range Rover Sport R-Dynamic",
+      "brand": "Land Rover",
+      "mark": "Land Rover",
+      "category": "SUV 4x4 VIP",
+      "price": "150 000 FCFA / jour",
+      "pricePerDay": 150000,
+      "seats": "5 places cuir VIP",
+      "transmission": "Automatique 4x4",
+      "status": "Disponible",
+      "plate": "CE-VIP-RR",
+      "img": "/images/cars/flotte/range-rover-front.webp",
+      "image": "/images/cars/flotte/range-rover-front.webp",
+      "photos": [
+        "/images/cars/flotte/range-rover-front.webp",
+        "/images/cars/flotte/range-rover-studio.webp",
+        "/images/cars/flotte/range-rover-dashboard.webp",
+        "/images/cars/flotte/range-rover-interior.webp"
+      ],
+      "isPromo": false,
+      "description": "Range Rover R-Dynamic — SUV de luxe cuir bi-ton, double écran tactile & confort VIP.",
+      "photoLabels": [
+        "Vue 3/4 Avant",
+        "Vue Studio Prestige",
+        "Cockpit R-Dynamic & Double Écran",
+        "Intérieur Cuir Bi-ton"
+      ]
+    },
+    {
       "id": "bus-2",
       "name": "Toyota Land Cruiser V8 LC300 VIP",
       "model": "Land Cruiser V8 LC300 VIP",
