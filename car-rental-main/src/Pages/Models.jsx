@@ -23,6 +23,7 @@ function Models() {
   const [selectedFilter, setSelectedFilter] = useState("Tous");
   const [selectedCarForModal, setSelectedCarForModal] = useState(null);
   const [modalActivePhotoIdx, setModalActivePhotoIdx] = useState(0);
+  const [cardPhotoIdx, setCardPhotoIdx] = useState({});
   const [favoriteIds, setFavoriteIds] = useState(() => getFavoriteCarIds());
 
   useEffect(() => {
@@ -386,7 +387,114 @@ function Models() {
                     onClick={openCar}
                     title={isFr ? "Voir les détails et les photos" : "View details and photos"}
                   >
-                    <img src={displayImg} alt={displayName} loading="lazy" />
+                    {(() => {
+                      const list = Array.isArray(car.photos) && car.photos.length > 0 ? car.photos : [displayImg];
+                      const curIdx = (cardPhotoIdx[car.id] || 0) % list.length;
+                      const activeSrc = list[curIdx] || displayImg;
+                      return (
+                        <>
+                          <img src={activeSrc} alt={displayName} loading="lazy" />
+                          {list.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={isFr ? "Photo précédente" : "Previous photo"}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCardPhotoIdx((prev) => ({
+                                    ...prev,
+                                    [car.id]: (curIdx - 1 + list.length) % list.length
+                                  }));
+                                }}
+                                style={{
+                                  position: "absolute",
+                                  left: "0.8rem",
+                                  top: "50%",
+                                  transform: "translateY(-50%)",
+                                  width: "3.2rem",
+                                  height: "3.2rem",
+                                  borderRadius: "50%",
+                                  border: "none",
+                                  background: "rgba(15, 23, 42, 0.62)",
+                                  color: "#fff",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  cursor: "pointer",
+                                  zIndex: 3
+                                }}
+                              >
+                                <i className="fa-solid fa-chevron-left"></i>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={isFr ? "Photo suivante" : "Next photo"}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCardPhotoIdx((prev) => ({
+                                    ...prev,
+                                    [car.id]: (curIdx + 1) % list.length
+                                  }));
+                                }}
+                                style={{
+                                  position: "absolute",
+                                  right: "0.8rem",
+                                  top: "50%",
+                                  transform: "translateY(-50%)",
+                                  width: "3.2rem",
+                                  height: "3.2rem",
+                                  borderRadius: "50%",
+                                  border: "none",
+                                  background: "rgba(15, 23, 42, 0.62)",
+                                  color: "#fff",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  cursor: "pointer",
+                                  zIndex: 3
+                                }}
+                              >
+                                <i className="fa-solid fa-chevron-right"></i>
+                              </button>
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                  position: "absolute",
+                                  bottom: "0.9rem",
+                                  left: "50%",
+                                  transform: "translateX(-50%)",
+                                  display: "flex",
+                                  gap: "0.45rem",
+                                  zIndex: 3,
+                                  background: "rgba(15, 23, 42, 0.45)",
+                                  padding: "0.35rem 0.65rem",
+                                  borderRadius: "999px"
+                                }}
+                              >
+                                {list.map((_, idx) => (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    aria-label={`Photo ${idx + 1}`}
+                                    onClick={() => setCardPhotoIdx((prev) => ({ ...prev, [car.id]: idx }))}
+                                    style={{
+                                      width: idx === curIdx ? "1.6rem" : "0.7rem",
+                                      height: "0.7rem",
+                                      borderRadius: "999px",
+                                      border: "none",
+                                      padding: 0,
+                                      background: idx === curIdx ? "#E20713" : "rgba(255,255,255,0.75)",
+                                      cursor: "pointer",
+                                      transition: "width 0.18s ease"
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </>
+                      );
+                    })()}
                     <span className={`listing-card__status ${/dispon|avail/i.test(status) ? "is-free" : "is-busy"}`}>
                       {status}
                     </span>
