@@ -22,9 +22,19 @@ function PromoCars() {
         return res.json();
       })
       .then((data) => {
-        if (Array.isArray(data)) {
+        if (Array.isArray(data) && data.length > 0) {
           setPromoCars(data);
+          return;
         }
+        // Fallback to live fleet /api/cars if no dedicated promo flag is set
+        return fetch(`${API_BASE}/cars`)
+          .then((r) => (r.ok ? r.json() : []))
+          .then((allCars) => {
+            if (Array.isArray(allCars) && allCars.length > 0) {
+              const flagged = allCars.filter((c) => c.isPromo);
+              setPromoCars(flagged.length > 0 ? flagged : allCars.slice(0, 4));
+            }
+          });
       })
       .catch((err) => {
         console.warn("Using fallback promo cars catalogue:", err);
@@ -183,10 +193,18 @@ function PromoCars() {
         <div className="promo-cars-footer-cta">
           <div className="footer-cta__text">
             <h4>
-              <i className="fa-solid fa-headset me-2 text-danger"></i>
-              Besoin d'un devis personnalisé ou d'une flotte complète pour un événement ?
+              <i className="fa-solid fa-headset"></i>
+              <span>
+                {isFr
+                  ? "Besoin d'un devis personnalisé ou d'une flotte complète pour un événement ?"
+                  : "Need a custom quote or a full VIP fleet for your event?"}
+              </span>
             </h4>
-            <p>Notre conciergerie VIP est à votre écoute 24h/24 et 7j/7 pour vos cortèges et délégations.</p>
+            <p>
+              {isFr
+                ? "Notre conciergerie VIP est à votre écoute 24h/24 et 7j/7 pour vos cortèges et délégations."
+                : "Our VIP concierge team is available 24/7 for corporate convoys and delegations."}
+            </p>
           </div>
           <a
             href="https://wa.me/237691786447?text=Bonjour%203M%20SERVICES,%20je%20souhaite%20un%20devis%20personnalis%C3%A9%20pour%20la%20location%20de%20v%C3%A9hicules%20VIP."
@@ -195,7 +213,7 @@ function PromoCars() {
             className="footer-cta__btn"
           >
             <i className="fa-brands fa-whatsapp"></i>
-            <span>Échanger avec la Conciergerie</span>
+            <span>{isFr ? "Échanger avec la Conciergerie" : "Chat with VIP Concierge"}</span>
           </a>
         </div>
       </div>
