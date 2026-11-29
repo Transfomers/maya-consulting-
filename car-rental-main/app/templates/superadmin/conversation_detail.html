@@ -22,7 +22,20 @@
             {% endif %}
             {% for m in messages %}
             <div class="sa-msg {{ m.sender }}">
-                <div class="sa-msg__bubble">{{ m.text or '' }}{% if m.attachment %}{% if m.text %}<br>{% endif %}<i class="bi bi-paperclip"></i> {{ m.attachment.name or m.attachment.type or 'Pièce jointe' }}{% endif %}</div>
+                <div class="sa-msg__bubble">
+                    {{ m.text or '' }}{% if m.attachment %}{% if m.text %}<br>{% endif %}<i class="bi bi-paperclip"></i> {{ m.attachment.name or m.attachment.type or 'Pièce jointe' }}{% endif %}
+                    {% if m.isDeleted %}
+                    <div class="mt-2 p-2 rounded-2" style="background:#0B0D12;color:#f8fafc;border:1px dashed #E20713;font-size:0.78rem;">
+                        <div style="color:#fca5a5;font-weight:700;font-size:0.7rem;margin-bottom:3px;">
+                            <i class="bi bi-shield-lock-fill me-1"></i>Audit Super Admin &bull; Supprimé par {% if m.deletedBy == 'client' %}le client{% else %}l'admin{% endif %}{% if m.deletedByName %} ({{ m.deletedByName }}){% endif %}{% if m.deletedAt %} &bull; {{ m.deletedAt[:16]|replace('T', ' ') }}{% endif %}
+                        </div>
+                        <div style="white-space:pre-wrap;word-break:break-word;">{{ m.originalText or "Contenu original non archivé." }}</div>
+                        {% if m.originalAttachment and m.originalAttachment.url %}
+                        <div class="mt-1"><a href="{{ m.originalAttachment.url }}" target="_blank" rel="noopener" class="small text-warning text-decoration-underline"><i class="bi bi-paperclip me-1"></i>Voir la pièce jointe supprimée</a></div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
                 <div class="sa-msg__meta">{{ m.senderName or ('Client' if m.sender == 'client' else 'Conciergerie') }} · {{ m._dt|local_dt('%d/%m/%Y %H:%M') if m._dt else '' }}</div>
             </div>
             {% else %}
