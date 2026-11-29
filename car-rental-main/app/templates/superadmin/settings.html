@@ -35,9 +35,17 @@
     <h2 class="mt-4">Maintenance</h2>
     <label class="sa-check mb-2" style="max-width: 520px;"><input type="checkbox" name="maintenance_mode" value="1" {{ 'checked' if maintenance }}> Activer le mode maintenance</label>
     <div class="mb-3"><label class="form-label small fw-semibold" for="sMsg">Message affiché aux clients</label>
-        <input id="sMsg" name="maintenance_message" class="form-control" maxlength="300" value="{{ maintenance_message }}" placeholder="Le service est momentanément en maintenance…"></div>
-    <p class="sa-muted">Ferme les pages clients de cette application (espace client, réservation de billets). L'équipe, la connexion et l'administration restent accessibles. Le site vitrine React n'est pas concerné.</p>
+        <input id="sMsg" name="maintenance_message" class="form-control" maxlength="300" value="{{ maintenance_message }}" placeholder="Le service 3M SERVICES est momentanément en maintenance…"></div>
+    <p class="sa-muted">Met en pause l'accès client (réservations véhicules VIP, résidences meublées, espace client). L'équipe, la connexion et l'administration restent accessibles.</p>
+
+    <div class="p-3 rounded-3 border bg-light mb-3 small">
+        <div class="fw-bold text-dark mb-1"><i class="bi bi-shield-check text-danger me-1"></i>Modules actifs 3M SERVICES SARL</div>
+        <div class="text-muted">Flotte Véhicules VIP · Résidences Meublées · Comptoir POS · Factures &amp; Contrats PDF Officiels · Messagerie 3M &amp; Reconnaissance Visiteurs (cookie 1ère partie 90j, OTP) · Clôture &amp; Avis Réservations.</div>
+    </div>
+
     <div class="sa-alert is-warning"><i class="bi bi-shield-lock"></i> Paramètres critiques : votre mot de passe vous sera demandé et chaque modification est journalisée.</div>
-    <button class="btn btn-brand">Enregistrer</button>
+    <button type="submit" class="btn btn-primary px-4 py-2 fw-bold rounded-3 shadow-sm" style="background-color:#E20713 !important; border-color:#E20713 !important; color:#ffffff !important;">
+        <i class="bi bi-check-circle me-2" style="color:#ffffff !important;"></i>Enregistrer les paramètres
+    </button>
 </form>
 {% endblock %}

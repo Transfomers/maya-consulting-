@@ -1187,18 +1187,83 @@ body.dark-mode .notif-item.unread-notif {
             {% endif %}
 
             {% if current_user.role == 'super_admin' %}
-            <!-- 8. Plateforme : réglages réels dans l'espace Super Admin -->
+            <!-- 8. Plateforme 3M SERVICES SARL : Vue d'ensemble & Configuration -->
             <div id="tab-global-settings" class="ops-tab-pane">
-                <h2 class="ops-section-title"><i class="bi bi-globe me-2 text-primary"></i> Configuration de la plateforme</h2>
-                <p class="text-muted">La maintenance, la TVA par défaut et les règles des conversations se règlent dans les paramètres système (confirmation par mot de passe, modifications journalisées).</p>
-                <a class="ops-btn-primary text-decoration-none" href="{{ url_for('superadmin.settings') }}"><i class="bi bi-sliders me-2"></i> Ouvrir les paramètres système</a>
+                <h2 class="ops-section-title"><i class="bi bi-globe me-2 text-danger"></i> Plateforme 3M SERVICES SARL</h2>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-3 border bg-light h-100">
+                            <div class="fw-bold text-dark mb-2"><i class="bi bi-building-fill text-danger me-2"></i>Coordonnées Officielles (Factures &amp; PDF)</div>
+                            <div class="small text-muted mb-1"><strong class="text-dark">Société :</strong> 3M SERVICES SARL</div>
+                            <div class="small text-muted mb-1"><strong class="text-dark">Adresse :</strong> Tsinga Face FECAFOOT, Yaoundé — Cameroun</div>
+                            <div class="small text-muted mb-1"><strong class="text-dark">Téléphone / Conciergerie :</strong> +237 698 66 87 61 / +237 691 78 64 47</div>
+                            <div class="small text-muted mb-1"><strong class="text-dark">Email :</strong> contact@3mservice.shop</div>
+                            <div class="small text-muted mb-0"><strong class="text-dark">Site Public :</strong> <a href="https://3mservice.shop" target="_blank" class="text-danger fw-semibold">https://3mservice.shop</a></div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-3 border bg-light h-100">
+                            <div class="fw-bold text-dark mb-2"><i class="bi bi-shield-check text-danger me-2"></i>Sécurité, Identité &amp; Automatisations</div>
+                            <ul class="list-unstyled small text-muted mb-0 d-flex flex-column gap-1.5">
+                                <li><i class="bi bi-check-circle-fill text-success me-1"></i> Authentification séparée <strong>Client</strong> (<code>/client/login</code>) &amp; <strong>Admin</strong> (<code>/admin/login</code>)</li>
+                                <li><i class="bi bi-check-circle-fill text-success me-1"></i> Reconnaissance visiteur 1ère partie (rétention 90j, OTP téléphone &amp; audit)</li>
+                                <li><i class="bi bi-check-circle-fill text-success me-1"></i> Clôture des réservations expirées &amp; avis clients 1–5 étoiles</li>
+                                <li><i class="bi bi-check-circle-fill text-success me-1"></i> Documents PDF officiels brandés 3M (Factures, Contrats, Reçus)</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fw-bold small text-uppercase text-muted mb-2">Modules de l'Application</div>
+                <div class="row g-2 mb-4">
+                    <div class="col-6 col-md-4"><a href="{{ url_for('admin.buses') }}" class="quick-action-btn mb-0"><i class="bi bi-car-front-fill text-danger"></i> Flotte Véhicules</a></div>
+                    <div class="col-6 col-md-4"><a href="{{ url_for('admin.apartments') }}" class="quick-action-btn mb-0"><i class="bi bi-house-door-fill text-danger"></i> Résidences</a></div>
+                    <div class="col-6 col-md-4"><a href="{{ url_for('admin.teller_book') }}" class="quick-action-btn mb-0"><i class="bi bi-shop text-danger"></i> Comptoir POS</a></div>
+                    <div class="col-6 col-md-4"><a href="{{ url_for('admin.chats') }}" class="quick-action-btn mb-0"><i class="bi bi-chat-dots-fill text-danger"></i> Messagerie 3M</a></div>
+                    <div class="col-6 col-md-4"><a href="{{ url_for('invoices.list_invoices') }}" class="quick-action-btn mb-0"><i class="bi bi-receipt text-danger"></i> Factures PDF</a></div>
+                    <div class="col-6 col-md-4"><a href="{{ url_for('contracts.list_contracts') }}" class="quick-action-btn mb-0"><i class="bi bi-file-earmark-text text-danger"></i> Contrats</a></div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 pt-3 border-top">
+                    <a class="btn btn-primary rounded-pill px-4 fw-semibold" href="{{ url_for('superadmin.settings') }}" style="background:#E20713 !important; border-color:#E20713 !important; color:#fff !important;">
+                        <i class="bi bi-sliders me-2"></i> Paramètres Système (TVA, Alertes, Maintenance)
+                    </a>
+                    <a class="btn btn-outline-dark rounded-pill px-4 fw-semibold" href="{{ url_for('superadmin.admins') }}">
+                        <i class="bi bi-people-fill me-2"></i> Gérer les Administrateurs (RBAC)
+                    </a>
+                </div>
             </div>
 
-            <!-- 9. Paiements : aucune passerelle intégrée (aucune clé saisie ici) -->
+            <!-- 9. Modes de Règlement 3M SERVICES -->
             <div id="tab-payment-settings" class="ops-tab-pane">
-                <h2 class="ops-section-title"><i class="bi bi-credit-card me-2 text-primary"></i> Paiements en ligne</h2>
-                <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Aucune passerelle de paiement (Mobile Money, carte) n'est intégrée : les paiements sont enregistrés manuellement par l'équipe.</div>
-                <p class="text-muted small mb-0">Lorsqu'un prestataire sera choisi, ses clés seront placées dans le fichier <code>.env</code> du serveur, jamais dans cette page.</p>
+                <h2 class="ops-section-title"><i class="bi bi-credit-card me-2 text-danger"></i> Modes de Règlement &amp; Encaissement</h2>
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-sm-6">
+                        <div class="p-3 rounded-3 border bg-light h-100">
+                            <div class="fw-bold text-dark mb-1"><i class="bi bi-phone-fill text-warning me-2"></i>Mobile Money (MTN MoMo &amp; Orange Money)</div>
+                            <p class="small text-muted mb-0">Encaissement direct sur les comptes marchands 3M SERVICES avec suivi dans le Comptoir POS et les Factures.</p>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <div class="p-3 rounded-3 border bg-light h-100">
+                            <div class="fw-bold text-dark mb-1"><i class="bi bi-cash-stack text-success me-2"></i>Espèces, Virement &amp; Carte Bancaire</div>
+                            <p class="small text-muted mb-0">Règlement au showroom Tsinga (Face FECAFOOT), par virement bancaire ou en paiement différé pour les délégations.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-light border small text-muted mb-3">
+                    <i class="bi bi-shield-lock me-2 text-danger"></i>
+                    Devise officielle : <strong>FCFA (XAF)</strong>. Les clés API d'éventuelles passerelles automatiques sont gérées uniquement dans le fichier <code>.env</code> du serveur.
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('admin.teller_book') }}" class="btn btn-primary rounded-pill px-4 fw-semibold" style="background:#E20713 !important; border-color:#E20713 !important; color:#fff !important;">
+                        <i class="bi bi-shop me-2"></i> Ouvrir le Comptoir POS
+                    </a>
+                    <a href="{{ url_for('invoices.list_invoices') }}" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-receipt me-2"></i> Gérer les Factures
+                    </a>
+                </div>
             </div>
             {% endif %}
 
