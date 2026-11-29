@@ -169,6 +169,36 @@
       ]
     },
     {
+      "id": "bus-10",
+      "name": "Toyota Land Cruiser 79",
+      "model": "Land Cruiser 79 Double Cabine 4x4",
+      "brand": "Toyota",
+      "mark": "Toyota",
+      "category": "Pick-up 4x4",
+      "price": "100 000 FCFA / jour",
+      "pricePerDay": 100000,
+      "seats": "5 places",
+      "transmission": "Manuelle 4x4",
+      "status": "Disponible",
+      "plate": "CE-LC79-4X4",
+      "img": "/images/cars/flotte/lc79-front.webp",
+      "image": "/images/cars/flotte/lc79-front.webp",
+      "photos": [
+        "/images/cars/flotte/lc79-front.webp",
+        "/images/cars/flotte/lc79-side.webp",
+        "/images/cars/flotte/lc79-interior.webp",
+        "/images/cars/flotte/lc79-bed.webp"
+      ],
+      "isPromo": false,
+      "description": "Toyota Land Cruiser 79 Double Cabine 4x4 avec snorkel — idéal missions chantier, pistes & tout-terrain.",
+      "photoLabels": [
+        "Vue 3/4 Avant & Snorkel",
+        "Profil Double Cabine & Benne",
+        "Habitacle & Banquette Arrière",
+        "Benne & Train Arrière 4x4"
+      ]
+    },
+    {
       "id": "bus-2",
       "name": "Toyota Land Cruiser V8 LC300 VIP",
       "model": "Land Cruiser V8 LC300 VIP",
