@@ -792,6 +792,81 @@ export const fetchClientOrdersFromBackend = async (client = getCurrentClient()) 
 };
 
 /**
+ * Respond to an expired reservation completion prompt ("completed" | "not_yet")
+ */
+export const respondToOrderCompletion = async (order, response, issueNote = "") => {
+  if (!order || !order.id) return { ok: false, error: "Réservation invalide." };
+  const client = getCurrentClient();
+  try {
+    const res = await fetch(`${API_BASE}/clients/orders/${encodeURIComponent(order.id)}/completion-response`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        response,
+        issueNote,
+        accountNumber: client?.accountNumber || order.accountNumber || "",
+        clientName: client?.name || order.clientName || "",
+        phone: client?.phone || order.phone || "",
+        email: client?.email || order.email || "",
+        orderSnapshot: order
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.order) {
+      return { ok: false, error: data?.error || "Impossible d'enregistrer votre réponse." };
+    }
+    const store = getCrmStore();
+    const idx = (store.bookings || []).findIndex((b) => String(b.id) === String(order.id));
+    if (idx >= 0) {
+      store.bookings[idx] = { ...store.bookings[idx], ...data.order };
+    } else {
+      store.bookings = [data.order, ...(store.bookings || [])];
+    }
+    saveCrmStore(store);
+    return { ok: true, order: data.order, eligibleForReview: Boolean(data.eligibleForReview) };
+  } catch (_) {
+    return { ok: false, error: "Erreur réseau. Veuillez réessayer." };
+  }
+};
+
+/**
+ * Submit a 1-5 star rating & optional comment for a specific reservation
+ */
+export const submitOrderReview = async (orderId, rating, comment = "") => {
+  if (!orderId) return { ok: false, error: "Réservation invalide." };
+  const client = getCurrentClient();
+  try {
+    const res = await fetch(`${API_BASE}/clients/orders/${encodeURIComponent(orderId)}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rating: Number(rating),
+        comment: String(comment || "").trim(),
+        accountNumber: client?.accountNumber || "",
+        clientName: client?.name || "",
+        phone: client?.phone || "",
+        email: client?.email || ""
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.order) {
+      return { ok: false, error: data?.error || "Impossible d'enregistrer votre avis." };
+    }
+    const store = getCrmStore();
+    const idx = (store.bookings || []).findIndex((b) => String(b.id) === String(orderId));
+    if (idx >= 0) {
+      store.bookings[idx] = { ...store.bookings[idx], ...data.order };
+    } else {
+      store.bookings = [data.order, ...(store.bookings || [])];
+    }
+    saveCrmStore(store);
+    return { ok: true, order: data.order, review: data.review };
+  } catch (_) {
+    return { ok: false, error: "Erreur réseau. Veuillez réessayer." };
+  }
+};
+
+/**
  * Cancel an order belonging to the client in the CRM store
  */
 export const cancelClientOrder = (orderId) => {

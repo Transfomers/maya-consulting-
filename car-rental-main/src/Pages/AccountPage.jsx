@@ -31,18 +31,25 @@ function getInitials(name = "Client 3M") {
   return ((parts[0]?.[0] || "C") + (parts[1]?.[0] || "")).toUpperCase();
 }
 
+function isPendingCompletionStatus(status = "") {
+  const s = String(status).toLowerCase();
+  return s.includes("clôture") || s.includes("cloture") || s.includes("pending completion");
+}
+
 function getOrderStatusKind(status = "") {
   const s = String(status).toLowerCase();
+  if (isPendingCompletionStatus(s)) return "scheduled";
   if (s.includes("termin") || s.includes("complet")) return "completed";
   if (s.includes("annul") || s.includes("rejet") || s.includes("cancel")) return "cancelled";
   return "scheduled";
 }
 
 function formatStatusLabel(kind, rawStatus, isFr) {
-  if (kind === "completed") return isFr ? "Terminée" : "completed";
-  if (kind === "cancelled") return isFr ? "Annulée" : "cancelled";
-  if (kind === "scheduled") return isFr ? "Programmée" : "scheduled";
-  return rawStatus || (isFr ? "Programmée" : "scheduled");
+  if (isPendingCompletionStatus(rawStatus)) return isFr ? "En attente de clôture" : "Pending Completion";
+  if (kind === "completed") return isFr ? "Terminée" : "Completed";
+  if (kind === "cancelled") return isFr ? "Annulée" : "Cancelled";
+  if (kind === "scheduled") return isFr ? "Programmée" : "Scheduled";
+  return rawStatus || (isFr ? "Programmée" : "Scheduled");
 }
 
 function AccountPage() {
@@ -519,9 +526,66 @@ function AccountPage() {
               <span>{fmtDate(start)}</span>
               {end && end !== start && (<><span aria-hidden="true">→</span><span>{fmtDate(end)}</span></>)}
               {days > 0 && <span className="account-order-card__days">{days} {isFr ? (days > 1 ? "jours" : "jour") : days > 1 ? "days" : "day"}</span>}
+              {kind === "completed" && ord.completedAt && (
+                <span className="account-order-card__days" style={{ background: "#dcfce7", color: "#15803d" }}>
+                  {isFr ? "Clôturée le" : "Completed"} {fmtDate(ord.completedAt)}
+                </span>
+              )}
             </div>
+            {ord.review && (
+              <div
+                style={{
+                  marginTop: "0.9rem",
+                  padding: "0.9rem 1.1rem",
+                  borderRadius: "8px",
+                  background: "#fffbeb",
+                  border: "1px solid #fde68a",
+                  fontSize: "1.3rem"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", color: "#d97706", fontWeight: 700 }}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <i key={n} className={n <= Number(ord.review.rating) ? "fa-solid fa-star" : "fa-regular fa-star"}></i>
+                  ))}
+                  <span style={{ marginLeft: "0.4rem", color: "#92400e" }}>{ord.review.rating}/5</span>
+                </div>
+                {ord.review.comment && (
+                  <p style={{ margin: "0.45rem 0 0", color: "#451a03", fontStyle: "italic" }}>
+                    « {ord.review.comment} »
+                  </p>
+                )}
+              </div>
+            )}
             {showActions && (
               <div className="account-order-card__actions">
+                {isPendingCompletionStatus(ord.status) && (
+                  <button
+                    type="button"
+                    className="account-mini-btn is-primary"
+                    style={{ background: "#16a34a", borderColor: "#16a34a", color: "#fff" }}
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent("3m-open-completion-popup", { detail: { order: ord, mode: "ask" } })
+                      )
+                    }
+                  >
+                    <i className="fa-solid fa-check-double"></i> {isFr ? "Confirmer la fin" : "Confirm Completion"}
+                  </button>
+                )}
+                {kind === "completed" && !ord.review && (
+                  <button
+                    type="button"
+                    className="account-mini-btn is-primary"
+                    style={{ background: "#f59e0b", borderColor: "#f59e0b", color: "#fff" }}
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent("3m-open-completion-popup", { detail: { order: ord, mode: "review" } })
+                      )
+                    }
+                  >
+                    <i className="fa-solid fa-star"></i> {isFr ? "Noter ce trajet" : "Rate this trip"}
+                  </button>
+                )}
                 {kind === "scheduled" && (
                   <button
                     type="button"

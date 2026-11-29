@@ -1784,6 +1784,108 @@ app.post("/api/rental/request", async (req, res) => {
   res.status(status).json(json);
 });
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   AUTOMATIC RESERVATION EXPIRY DETECTION & COMPLETION / REVIEW WORKFLOW
+   ═══════════════════════════════════════════════════════════════════════════ */
+const ACTIVE_EXPIRABLE_STATUSES = new Set([
+  "demande reçue",
+  "confirmée",
+  "confirmed",
+  "en cours",
+  "in progress",
+  "programmée",
+  "scheduled",
+  "pending"
+]);
+
+function parseBookingEndMs(booking) {
+  const raw = String(booking?.dropTime || booking?.pickTime || "").trim();
+  if (!raw) return null;
+  // Date-only (YYYY-MM-DD): expires at end of that day in Africa/Douala (UTC+1)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const ms = Date.parse(`${raw}T23:59:59+01:00`);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  // ISO datetime without timezone: treat as Africa/Douala (UTC+1)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(raw)) {
+    const ms = Date.parse(`${raw.length === 16 ? raw + ":00" : raw}+01:00`);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  const ms = Date.parse(raw);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function scanExpiredReservations(dbIn = null) {
+  const ownDb = !dbIn;
+  const db = dbIn || readDb();
+  if (!db || !Array.isArray(db.bookings)) return 0;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  let changed = 0;
+
+  db.chats = db.chats || [];
+  db.bookings.forEach((b) => {
+    if (!b || !b.id) return;
+    const st = String(b.status || "").trim().toLowerCase();
+    // Never auto-complete; never touch cancelled, completed, disputed, or already pending completion
+    if (!ACTIVE_EXPIRABLE_STATUSES.has(st)) return;
+    const endMs = parseBookingEndMs(b);
+    if (!endMs || endMs >= nowMs) return;
+
+    b.status = "En attente de clôture";
+    b.completionStatus = "pending_completion";
+    b.expiredDetectedAt = b.expiredDetectedAt || nowIso;
+    b.updatedAt = nowIso;
+    changed += 1;
+
+    // Send in-app client notification ONCE (idempotent — no duplicates)
+    if (!b.completionNotifiedAt) {
+      b.completionNotifiedAt = nowIso;
+      const cid = b.accountNumber || b.clientId || "";
+      if (cid) {
+        const cleanCid = normalizeChatId(cid);
+        let chat = db.chats.find(
+          (c) => normalizeChatId(c.id) === cleanCid || normalizeChatId(c.clientId) === cleanCid
+        );
+        if (!chat) {
+          chat = {
+            id: cleanCid,
+            clientId: cid,
+            clientName: b.clientName || b.customerName || "Client VIP 3M",
+            clientPhone: b.phone || b.customerPhone || "",
+            clientEmail: b.email || b.customerEmail || "",
+            unreadAdmin: 0,
+            unreadClient: 0,
+            createdAt: nowIso,
+            lastMessageAt: nowIso,
+            lastMessage: "",
+            messages: []
+          };
+          db.chats.unshift(chat);
+        }
+        appendClientNotification(chat, {
+          msgId: `completion-${b.id}`,
+          orderId: b.id,
+          title: "Votre réservation est-elle terminée ?",
+          message: `La date de fin de votre réservation #${b.id} (${b.carName || "Véhicule"}) est passée. Confirmez sa clôture et notez votre trajet.`,
+          senderName: "Conciergerie 3M",
+          type: "completion_prompt",
+          createdAt: nowIso
+        });
+      }
+    }
+  });
+
+  if (changed > 0 && ownDb) {
+    writeDb(db);
+  }
+  return changed;
+}
+
+// Run scheduled backend check on startup and every 60 seconds
+setTimeout(() => { try { scanExpiredReservations(); } catch (_) {} }, 2500);
+setInterval(() => { try { scanExpiredReservations(); } catch (_) {} }, 60 * 1000);
+
 // Client profile orders: list & modify client reservations
 app.get("/api/clients/orders", (req, res) => {
   const acct = String(req.query.accountNumber || "").trim().toLowerCase();
@@ -1794,6 +1896,9 @@ app.get("/api/clients/orders", (req, res) => {
     return res.json({ orders: [] });
   }
   const db = readDb();
+  if (scanExpiredReservations(db) > 0) {
+    writeDb(db);
+  }
   const orders = (db.bookings || []).filter((b) => {
     const bAcct = String(b.accountNumber || "").trim().toLowerCase();
     const bEmail = String(b.email || b.customerEmail || "").trim().toLowerCase();
@@ -1806,6 +1911,170 @@ app.get("/api/clients/orders", (req, res) => {
     );
   });
   res.json({ orders });
+});
+
+app.post("/api/clients/orders/:id/completion-response", (req, res) => {
+  const orderId = String(req.params.id || "").trim();
+  const body = req.body || {};
+  const response = String(body.response || "").trim().toLowerCase();
+  const issueNote = String(body.issueNote || "").trim().slice(0, 600);
+  if (!["completed", "not_yet"].includes(response)) {
+    return res.status(400).json({ error: "Réponse invalide (completed ou not_yet requis)." });
+  }
+
+  const db = readDb();
+  db.bookings = db.bookings || [];
+  let idx = db.bookings.findIndex((b) => String(b.id) === orderId);
+  const now = new Date().toISOString();
+
+  // If booking only existed in local CRM store before, upsert minimal record so confirmation persists
+  if (idx === -1 && body.orderSnapshot && typeof body.orderSnapshot === "object") {
+    const snap = body.orderSnapshot;
+    db.bookings.unshift({
+      id: orderId,
+      accountNumber: String(snap.accountNumber || body.accountNumber || ""),
+      clientName: String(snap.clientName || body.clientName || "Client 3M VIP").slice(0, 120),
+      customerName: String(snap.clientName || body.clientName || "Client 3M VIP").slice(0, 120),
+      phone: String(snap.phone || body.phone || "").slice(0, 40),
+      email: String(snap.email || body.email || "").slice(0, 120),
+      carName: String(snap.carName || "Véhicule VIP 3M").slice(0, 120),
+      pickUp: String(snap.pickUp || "Yaoundé").slice(0, 160),
+      dropOff: String(snap.dropOff || "Yaoundé").slice(0, 160),
+      pickTime: String(snap.pickTime || "").slice(0, 20),
+      dropTime: String(snap.dropTime || "").slice(0, 20),
+      status: "En attente de clôture",
+      createdAt: snap.createdAt || now
+    });
+    idx = 0;
+  }
+
+  if (idx === -1) {
+    return res.status(404).json({ error: "Réservation introuvable." });
+  }
+
+  const order = db.bookings[idx];
+  const curStatus = String(order.status || "").toLowerCase();
+  if (curStatus.includes("annul") || curStatus.includes("cancel")) {
+    return res.status(400).json({ error: "Une réservation annulée ne peut pas être clôturée." });
+  }
+
+  if (response === "completed") {
+    order.status = "Terminée";
+    order.completionStatus = "completed";
+    order.completedAt = order.completedAt || now;
+    order.completedBy = "client";
+    order.updatedAt = now;
+  } else {
+    order.status = "En attente de clôture";
+    order.completionStatus = "not_yet_completed";
+    order.notCompletedReportedAt = now;
+    if (issueNote) order.issueNote = issueNote;
+    order.updatedAt = now;
+    if (issueNote) {
+      appendClientChatMessage(db, {
+        clientId: order.accountNumber || body.accountNumber,
+        name: order.clientName || body.clientName,
+        phone: order.phone || body.phone,
+        email: order.email || body.email,
+        text: `⏳ Réservation #${orderId} (${order.carName}) non terminée — Message client : ${issueNote}`,
+        source: "completion_issue"
+      });
+    }
+  }
+
+  writeDb(db);
+  res.json({ success: true, order, eligibleForReview: order.status === "Terminée" && !order.review });
+});
+
+app.post("/api/clients/orders/:id/review", (req, res) => {
+  const orderId = String(req.params.id || "").trim();
+  const body = req.body || {};
+  const rating = Number(body.rating);
+  const comment = String(body.comment || "").trim().slice(0, 1000);
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: "Veuillez attribuer une note entre 1 et 5 étoiles." });
+  }
+
+  const db = readDb();
+  db.bookings = db.bookings || [];
+  db.reviews = db.reviews || [];
+  const idx = db.bookings.findIndex((b) => String(b.id) === orderId);
+  if (idx === -1) {
+    return res.status(404).json({ error: "Réservation introuvable." });
+  }
+
+  const order = db.bookings[idx];
+  const curStatus = String(order.status || "").toLowerCase();
+  if (curStatus.includes("annul") || curStatus.includes("cancel")) {
+    return res.status(400).json({ error: "Impossible d'évaluer une réservation annulée." });
+  }
+  if (order.review) {
+    return res.status(409).json({ error: "Vous avez déjà évalué cette réservation." });
+  }
+  const eligible =
+    curStatus.includes("termin") ||
+    curStatus.includes("complet") ||
+    curStatus.includes("clôture") ||
+    curStatus.includes("cloture") ||
+    curStatus.includes("pending completion");
+  if (!eligible) {
+    return res.status(400).json({ error: "Cette réservation n'est pas encore éligible à une évaluation." });
+  }
+
+  const now = new Date().toISOString();
+  order.status = "Terminée";
+  order.completionStatus = "completed";
+  order.completedAt = order.completedAt || now;
+  order.review = {
+    rating,
+    comment,
+    submittedAt: now,
+    reviewerName: order.clientName || body.clientName || "Client 3M VIP"
+  };
+  order.updatedAt = now;
+
+  // Store in db.reviews linked to the specific reservation for Admin inspection
+  db.reviews.unshift({
+    id: `REV-${Date.now().toString().slice(-6)}`,
+    bookingId: order.id,
+    accountNumber: order.accountNumber || "",
+    clientName: order.clientName || "Client 3M VIP",
+    carName: order.carName || "",
+    rating,
+    comment,
+    createdAt: now
+  });
+
+  // Notify admin in chat thread
+  const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
+  appendClientChatMessage(db, {
+    clientId: order.accountNumber || body.accountNumber,
+    name: order.clientName || body.clientName,
+    phone: order.phone || body.phone,
+    email: order.email || body.email,
+    text: `⭐ Avis soumis pour la réservation #${orderId} (${order.carName}) : ${stars} (${rating}/5)${comment ? `\n« ${comment} »` : ""}`,
+    source: "trip_review"
+  });
+
+  writeDb(db);
+  res.status(201).json({ success: true, order, review: order.review });
+});
+
+app.get("/api/admin/reservation-reviews", authenticateToken, (req, res) => {
+  const db = readDb();
+  const bookings = (db.bookings || []).map((b) => ({
+    id: b.id,
+    clientName: b.clientName || b.customerName,
+    carName: b.carName,
+    pickTime: b.pickTime,
+    dropTime: b.dropTime,
+    status: b.status,
+    completionStatus: b.completionStatus || null,
+    completedAt: b.completedAt || null,
+    review: b.review || null
+  }));
+  res.json({ bookings, reviews: db.reviews || [] });
 });
 
 app.put("/api/clients/orders/:id", (req, res) => {
@@ -1840,16 +2109,25 @@ app.put("/api/clients/orders/:id", (req, res) => {
     idx = 0;
   } else {
     const cur = db.bookings[idx];
+    const nextDrop = body.dropTime !== undefined ? String(body.dropTime).slice(0, 20) : cur.dropTime;
+    const nextEndMs = parseBookingEndMs({ dropTime: nextDrop, pickTime: body.pickTime || cur.pickTime });
+    // If reservation was extended into the future while pending completion, reopen it cleanly
+    const wasExtended =
+      String(cur.status || "").toLowerCase().includes("clôture") &&
+      nextEndMs &&
+      nextEndMs > Date.now() &&
+      body.status === undefined;
     db.bookings[idx] = {
       ...cur,
       ...(body.carName !== undefined ? { carName: String(body.carName).slice(0, 120) } : {}),
       ...(body.pickUp !== undefined ? { pickUp: String(body.pickUp).slice(0, 160) } : {}),
       ...(body.dropOff !== undefined ? { dropOff: String(body.dropOff).slice(0, 160) } : {}),
       ...(body.pickTime !== undefined ? { pickTime: String(body.pickTime).slice(0, 20) } : {}),
-      ...(body.dropTime !== undefined ? { dropTime: String(body.dropTime).slice(0, 20) } : {}),
+      ...(body.dropTime !== undefined ? { dropTime: nextDrop } : {}),
       ...(body.days !== undefined ? { days: Number(body.days) || 1 } : {}),
       ...(body.notes !== undefined ? { notes: String(body.notes).slice(0, 500) } : {}),
       ...(body.status !== undefined ? { status: String(body.status).slice(0, 40) } : {}),
+      ...(wasExtended ? { status: "Confirmée", completionStatus: "extended", completionNotifiedAt: null } : {}),
       updatedAt: now
     };
   }

@@ -15,6 +15,7 @@ import ScrollReveal from "./components/ScrollReveal";
 import ScrollToTop from "./components/ScrollToTop";
 import ClientPortalModal from "./components/ClientPortalModal";
 import PrivateChatWidget from "./components/PrivateChatWidget";
+import ReservationCompletionPopup from "./components/ReservationCompletionPopup";
 import VisitorLocation from "./components/VisitorLocation";
 import { LanguageProvider } from "./context/LanguageContext";
 import { startPendingContactsSync } from "./utils/pendingContacts";
@@ -63,6 +64,7 @@ function App() {
       <Navbar />
       <ClientPortalModal />
       <PrivateChatWidget />
+      <ReservationCompletionPopup />
       <VisitorLocation />
       <Routes>
         <Route index path="/" element={<Home />} />
