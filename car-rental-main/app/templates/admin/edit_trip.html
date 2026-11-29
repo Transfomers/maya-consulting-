@@ -16,7 +16,7 @@
 
                 <form method="POST" class="needs-validation" id="editMissionForm" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="route_id" class="form-label">Sélectionner la Mission / Destination</label>
                             <select class="form-select" id="route_id" name="route_id" required>
                                 {% for route in routes %}
@@ -27,7 +27,7 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="bus_id" class="form-label">Sélectionner le Véhicule VIP</label>
                             <select class="form-select" id="bus_id" name="bus_id" required>
                                 {% for bus in buses %}
@@ -38,7 +38,7 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="driver_id" class="form-label">Chauffeur VIP (optionnel)</label>
                             <select class="form-select" id="driver_id" name="driver_id">
                                 <option value="">Sans chauffeur / Libre</option>
@@ -50,7 +50,7 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="client_user_id" class="form-label">Client Enregistré (optionnel)</label>
                             <select class="form-select" id="client_user_id" name="client_user_id">
                                 <option value="">Conserver / Saisie directe...</option>
@@ -65,33 +65,33 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="client_name" class="form-label">Nom et Prénom du Client VIP</label>
                             <input type="text" class="form-control" id="client_name" name="client_name" value="{{ existing_booking.passenger_name if existing_booking else '' }}" placeholder="Ex: Arnaud Mbarga">
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="client_phone" class="form-label">Téléphone</label>
                             <input type="text" class="form-control" id="client_phone" name="client_phone" value="{{ existing_booking.special_instructions if (existing_booking and existing_booking.special_instructions) else (existing_booking.user.phone if (existing_booking and existing_booking.user) else '') }}" placeholder="+237 6XX XX XX XX">
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="departure_time" class="form-label">Date &amp; Heure de Sortie (Départ)</label>
                             <input type="datetime-local" class="form-control" id="departure_time" name="departure_time" value="{{ trip.departure_time.strftime('%Y-%m-%dT%H:%M') }}" required>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="arrival_time" class="form-label">Date &amp; Heure de Restitution (Retour)</label>
                             <input type="datetime-local" class="form-control" id="arrival_time" name="arrival_time" value="{{ trip.arrival_time.strftime('%Y-%m-%dT%H:%M') }}" required>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="price" class="form-label">Tarif de la Mission / Forfait (FCFA)</label>
                             <input type="number" step="100" class="form-control" id="price" name="price" value="{{ trip.price }}" required>
                             <small class="text-muted">Tarif journalier ou forfaitaire</small>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="formula" class="form-label">Formule VIP</label>
                             {% set current_formula = existing_booking.passenger_category if (existing_booking and existing_booking.passenger_category and existing_booking.passenger_category != 'Adult') else 'Chauffeur VIP Inclus' %}
                             <select class="form-select" id="formula" name="formula">
@@ -103,7 +103,7 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="payment_method" class="form-label">Mode de Règlement</label>
                             {% set current_pm = (existing_booking.payment_method or 'momo')|lower if existing_booking else 'momo' %}
                             <select class="form-select" id="payment_method" name="payment_method">
@@ -115,7 +115,7 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="status" class="form-label">Statut Opérationnel</label>
                             <select class="form-select" id="status" name="status" required>
                                 <option value="scheduled" {% if trip.status == 'scheduled' %}selected{% endif %}>Planifié / En attente de départ</option>
@@ -126,7 +126,7 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <div class="form-check form-switch mt-1">
                                 <input class="form-check-input" type="checkbox" role="switch" id="notify_restitution" checked disabled>
                                 <label class="form-check-label fw-semibold text-dark" for="notify_restitution">

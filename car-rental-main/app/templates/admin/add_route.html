@@ -16,7 +16,7 @@
                 
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="origin" class="form-label">Ville de Départ</label>
                             <select class="form-select" id="origin" name="origin" required>
                                 <option value="" disabled selected>Choisir une ville...</option>
@@ -33,7 +33,7 @@
                             <div class="invalid-feedback">Veuillez sélectionner la ville de départ.</div>
                         </div>
                         
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="destination" class="form-label">Ville de Destination</label>
                             <select class="form-select" id="destination" name="destination" required>
                                 <option value="" disabled selected>Choisir une ville...</option>
@@ -50,19 +50,19 @@
                             <div class="invalid-feedback">Veuillez sélectionner la ville de destination.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="distance" class="form-label">Distance (en km)</label>
                             <input type="number" class="form-control" id="distance" name="distance" min="1" placeholder="Ex: 245" required>
                             <div class="invalid-feedback">Veuillez spécifier la distance estimée.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="duration" class="form-label">Durée Estimée (ex: 3h 30m)</label>
                             <input type="text" class="form-control" id="duration" name="duration" placeholder="Ex: 4h 00m" required>
                             <div class="invalid-feedback">Veuillez indiquer la durée estimée du trajet.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="base_price" class="form-label">Tarif de Base (FCFA)</label>
                             <select class="form-select" id="base_price" name="base_price">
                                 <option value="">Aucun (Optionnel)</option>
@@ -79,13 +79,13 @@
                             </select>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="stops" class="form-label">Arrêts Intermédiaires (séparés par des virgules)</label>
                             <input type="text" class="form-control" id="stops" name="stops" placeholder="Ex: Edéa, Boumnyébel (optionnel)">
                         </div>
 
                         {% if current_user.role == 'super_admin' %}
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <label for="agency_id" class="form-label">Attribuer à l'Agence</label>
                             <select class="form-select" id="agency_id" name="agency_id" required>
                                 <option value="" disabled selected>Choisir l'agence opératrice...</option>

@@ -9,46 +9,67 @@
     <div class="row justify-content-center">
         <div class="col-12 col-lg-10 col-xl-9">
             <div class="card border-0 shadow-sm p-4 fade-in" style="border-radius: 1.5rem;">
-                <div class="mb-4">
-                    <h3 class="fw-bold"><i class="bi bi-pencil text-primary me-2"></i> Modifier le Profil: {{ user.username }}</h3>
-                    <p class="text-muted">Mettez à jour le nom d'utilisateur, le mot de passe, ou les informations de contact du client.</p>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom flex-wrap">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 fw-bold overflow-hidden border border-2"
+                         style="width: 72px; height: 72px; background: #fff1f2; color: #E20713; font-size: 1.4rem; border-color: #E20713 !important;">
+                        {% if client_avatar %}
+                        <img src="{{ client_avatar }}" alt="{{ user.real_name or user.username }}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+                        <span style="display:none;">{{ ((user.real_name or user.username)[:2]|upper) }}</span>
+                        {% else %}
+                        <span>{{ ((user.real_name or user.username)[:2]|upper) }}</span>
+                        {% endif %}
+                    </div>
+                    <div style="min-width: 0; flex: 1;">
+                        <h3 class="fw-bold mb-1"><i class="bi bi-pencil text-danger me-2"></i>{{ user.real_name or user.username }}</h3>
+                        <p class="text-muted small mb-1">Compte : <code>{{ user.username }}</code> • Mettez à jour le profil ou consultez l'historique d'identité vérifiée.</p>
+                        {% if visitor_profile %}
+                        {% set vp_state = visitor_profile.get('state', 'anonymous_visitor') %}
+                        <div class="d-flex flex-wrap gap-1.5 mt-1">
+                            <span class="badge bg-dark text-white">{{ vp_state|replace('_', ' ')|title }}</span>
+                            <span class="badge bg-light text-dark border">Visites : {{ visitor_profile.get('visitCount', 1) }}</span>
+                            {% if visitor_profile.get('deviceMetadata') %}
+                            <span class="badge bg-light text-dark border">{{ visitor_profile.deviceMetadata.get('deviceCategory', '') }} · {{ visitor_profile.deviceMetadata.get('browser', '') }} / {{ visitor_profile.deviceMetadata.get('os', '') }}</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
 
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="real_name" class="form-label">Nom et Prénom</label>
                             <input type="text" class="form-control" id="real_name" name="real_name" value="{{ user.real_name or user.username }}" required>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="username" class="form-label">Nom d'Utilisateur</label>
                             <input type="text" class="form-control" id="username" name="username" value="{{ user.username }}" required>
                             <div class="invalid-feedback">Le nom d'utilisateur est obligatoire.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="email" class="form-label">Adresse Email</label>
                             <input type="email" class="form-control" id="email" name="email" value="{{ user.email }}" required>
                             <div class="invalid-feedback">Une adresse email valide est obligatoire.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="phone" class="form-label">Numéro de Téléphone</label>
                             <input type="tel" class="form-control" id="phone" name="phone" value="{{ user.phone or '' }}" placeholder="Ex: +237 680 555 555">
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="address" class="form-label">Localisation (Adresse / Quartier)</label>
                             <input type="text" class="form-control" id="address" name="address" value="{{ user.address or user.city or '' }}" placeholder="Ex: Yaoundé — Tsinga (Face FECAFOOT)">
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="city" class="form-label">Ville</label>
                             <input type="text" class="form-control" id="city" name="city" value="{{ user.city or 'Yaoundé' }}" placeholder="Ex: Yaoundé">
                         </div>
 
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <label for="password" class="form-label">Nouveau Mot de Passe (laisser vide pour ne pas modifier)</label>
                             <input type="password" class="form-control" id="password" name="password" placeholder="Saisir un nouveau mot de passe sécurisé">
                         </div>
@@ -64,6 +85,75 @@
                     </div>
                 </form>
             </div>
+
+            {% if visitor_profile %}
+            <!-- Visitor Recognition & Identity Enrichment Card (Admin / Super Admin Visibility) -->
+            <div class="card border-0 shadow-sm p-4 mt-4 fade-in" style="border-radius: 1.25rem; background: #ffffff;">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom">
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark">
+                            <i class="bi bi-fingerprint text-danger me-2"></i>Reconnaissance Visiteur &amp; Provenance d'Identité
+                        </h5>
+                        <small class="text-muted">ID Visiteur : <code>{{ visitor_profile.get('visitorId') }}</code> • Session : <code>{{ visitor_profile.get('sessionId') }}</code></small>
+                    </div>
+                    <span class="badge bg-dark text-white px-3 py-2">{{ visitor_profile.get('state', 'anonymous_visitor')|replace('_', ' ')|upper }}</span>
+                </div>
+
+                {% if visitor_profile.get('identityAttributes') %}
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Attribut</th>
+                                <th>Valeur</th>
+                                <th>Source</th>
+                                <th>Vérification</th>
+                                <th>Mis à jour</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for attr_key, attr_val in visitor_profile.get('identityAttributes', {}).items() %}
+                            {% if attr_key != 'avatar' %}
+                            <tr>
+                                <td class="fw-semibold text-dark">{{ attr_key }}</td>
+                                <td>
+                                    {% if is_super_admin or attr_key not in ['email', 'phone'] %}
+                                        {{ attr_val.get('value', '—') }}
+                                    {% else %}
+                                        {{ (attr_val.get('value', '')[:3] ~ '••••') if attr_val.get('value') else '—' }}
+                                    {% endif %}
+                                </td>
+                                <td><span class="badge bg-light text-dark border">{{ attr_val.get('source', 'manual') }}</span></td>
+                                <td>
+                                    {% set vs = attr_val.get('verificationStatus', 'unverified') %}
+                                    <span class="badge {% if vs == 'verified' %}bg-success-subtle text-success border border-success-subtle{% elif vs == 'suggested' %}bg-warning-subtle text-dark border border-warning-subtle{% else %}bg-light text-muted border{% endif %}">
+                                        {{ 'Vérifié' if vs == 'verified' else ('Suggéré' if vs == 'suggested' else 'Non vérifié') }}
+                                    </span>
+                                </td>
+                                <td class="text-muted">{{ (attr_val.get('updatedAt', '')[:16]|replace('T', ' ')) or '—' }}</td>
+                            </tr>
+                            {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                {% if is_super_admin and visitor_profile.get('profileHistory') %}
+                <div>
+                    <div class="fw-bold small text-muted text-uppercase mb-2">Historique d'audit du profil</div>
+                    <div class="list-group list-group-flush small">
+                        {% for h in visitor_profile.get('profileHistory', [])[:6] %}
+                        <div class="list-group-item px-0 py-1.5 d-flex justify-content-between flex-wrap gap-2">
+                            <span><strong>{{ h.get('action') }}</strong> ({{ h.get('field') }}) · <span class="text-muted">{{ h.get('actor') }}</span></span>
+                            <span class="text-muted">{{ (h.get('timestamp', '')[:16]|replace('T', ' ')) }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
 
             <!-- 3M Personal Private Chat Pane for this Client Profile -->
             <div class="card border-0 shadow-sm p-4 mt-4 fade-in" style="border-radius: 1.5rem; background: #ffffff;">

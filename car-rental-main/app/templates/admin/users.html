@@ -179,14 +179,33 @@
                             #CUS-{{ '%03d'|format(user.id) }}
                         </td>
                         <td>
+                            {% set u_avatar = user_avatars.get(user.id, '') if user_avatars is defined else '' %}
+                            {% set u_ident = user_identities.get(user.id) if user_identities is defined else None %}
+                            {% set state_labels = {
+                                'authenticated_client': ('Client Authentifié', 'bg-success-subtle text-success border-success-subtle'),
+                                'phone_verified_client': ('Téléphone Vérifié OTP', 'bg-primary-subtle text-primary border-primary-subtle'),
+                                'identified_unverified': ('Invité Identifié', 'bg-warning-subtle text-dark border-warning-subtle'),
+                                'returning_visitor': ('Visiteur de Retour', 'bg-info-subtle text-info border-info-subtle'),
+                                'anonymous_visitor': ('Visiteur Anonyme', 'bg-light text-muted border')
+                            } %}
                             <div class="d-flex align-items-center gap-2">
-                                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
-                                     style="width: 30px; height: 30px; background: #fff1f2; color: #E20713; font-size: 0.72rem;">
-                                    {{ (display_name[:2]|upper) if display_name else 'CL' }}
+                                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 fw-bold overflow-hidden border"
+                                     style="width: 36px; height: 36px; background: #fff1f2; color: #E20713; font-size: 0.74rem; border-color: rgba(226,7,19,0.22) !important;">
+                                    {% if u_avatar %}
+                                    <img src="{{ u_avatar }}" alt="{{ display_name }}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+                                    <span style="display:none;">{{ (display_name[:2]|upper) if display_name else 'CL' }}</span>
+                                    {% else %}
+                                    <span>{{ (display_name[:2]|upper) if display_name else 'CL' }}</span>
+                                    {% endif %}
                                 </div>
                                 <div>
                                     <div class="fw-semibold text-dark" style="font-size: 0.8125rem;">{{ display_name }}</div>
+                                    {% if u_ident and u_ident.get('state') in state_labels %}
+                                    {% set st_text, st_cls = state_labels[u_ident.get('state')] %}
+                                    <span class="badge border {{ st_cls }}" style="font-size: 0.64rem; padding: 0.15rem 0.45rem;">{{ st_text }}</span>
+                                    {% else %}
                                     <div class="small text-muted" style="font-size: 0.68rem;">Client / Visiteur VIP</div>
+                                    {% endif %}
                                 </div>
                             </div>
                         </td>

@@ -17,7 +17,7 @@
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
                         <!-- Route Selection -->
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <label for="route_id" class="form-label fw-semibold">Mission / Destination *</label>
                             <select class="form-select" id="route_id" name="route_id" required>
                                 <option value="" disabled selected>Choisir une mission...</option>
@@ -31,7 +31,7 @@
                         </div>
 
                         <!-- Bus Selection -->
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="bus_id" class="form-label fw-semibold">Véhicule VIP *</label>
                             <select class="form-select" id="bus_id" name="bus_id" required>
                                 <option value="" disabled selected>Choisir un véhicule VIP...</option>
@@ -45,7 +45,7 @@
                         </div>
 
                         <!-- Driver Selection -->
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="driver_id" class="form-label fw-semibold">Chauffeur VIP <small class="text-muted">(optionnel)</small></label>
                             <select class="form-select" id="driver_id" name="driver_id">
                                 <option value="">Aucun chauffeur assigné</option>
@@ -58,7 +58,7 @@
                         <hr class="my-2">
 
                         <!-- Departure Time of Day -->
-                        <div class=\"col-12 col-md-4\">
+                        <div class="col-12 col-md-4">
                             <label for="departure_time_of_day" class="form-label fw-semibold">Heure de Départ *</label>
                             <input type="time" class="form-control" id="departure_time_of_day" name="departure_time_of_day" required>
                             <small class="text-muted">Ex: 14:00</small>
@@ -66,7 +66,7 @@
                         </div>
 
                         <!-- Duration -->
-                        <div class=\"col-12 col-md-4\">
+                        <div class="col-12 col-md-4">
                             <label for="duration_minutes" class="form-label fw-semibold">Durée (minutes) *</label>
                             <input type="number" class="form-control" id="duration_minutes" name="duration_minutes" min="15" placeholder="Ex: 270" required>
                             <small class="text-muted" id="duration-display">4h 30min = 270</small>
@@ -74,21 +74,21 @@
                         </div>
 
                         <!-- Price -->
-                        <div class=\"col-12 col-md-4\">
+                        <div class="col-12 col-md-4">
                             <label for="price" class="form-label fw-semibold">Tarif (FCFA) *</label>
                             <input type="number" class="form-control" id="price" name="price" min="500" placeholder="Ex: 5000" required>
                             <div class="invalid-feedback">Requis.</div>
                         </div>
 
                         <!-- Capacity -->
-                        <div class=\"col-12 col-md-4\">
+                        <div class="col-12 col-md-4">
                             <label for="capacity" class="form-label fw-semibold">Capacité (places)</label>
                             <input type="number" class="form-control" id="capacity" name="capacity" min="1" value="50">
                             <small class="text-muted">Nombre de sièges disponibles</small>
                         </div>
 
                         <!-- Booking Cutoff -->
-                        <div class=\"col-12 col-md-4\">
+                        <div class="col-12 col-md-4">
                             <label for="booking_cutoff_minutes" class="form-label fw-semibold">Fin réservation (min avant départ)</label>
                             <input type="number" class="form-control" id="booking_cutoff_minutes" name="booking_cutoff_minutes" min="0" value="30">
                             <small class="text-muted">30 = ferme 30min avant le départ</small>
@@ -97,7 +97,7 @@
                         <hr class="my-2">
 
                         <!-- Recurrence Type -->
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <label class="form-label fw-semibold">Type de Récurrence *</label>
                             <div class="d-flex flex-wrap gap-3">
                                 <div class="form-check">
@@ -138,12 +138,12 @@
                         <hr class="my-2">
 
                         <!-- Effective Period -->
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="effective_from" class="form-label fw-semibold">Date de début *</label>
                             <input type="date" class="form-control" id="effective_from" name="effective_from" required>
                             <div class="invalid-feedback">Requis.</div>
                         </div>
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="effective_until" class="form-label fw-semibold">Date de fin <small class="text-muted">(optionnel)</small></label>
                             <input type="date" class="form-control" id="effective_until" name="effective_until">
                             <small class="text-muted">Laissez vide pour un programme indéfini</small>

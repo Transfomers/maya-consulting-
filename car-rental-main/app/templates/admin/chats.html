@@ -202,7 +202,19 @@
                         {% if active_chat.clientCity %}
                         <span><strong class="text-dark">Ville :</strong> <span id="drawerClientCity">{{ active_chat.clientCity }}</span></span>
                         {% endif %}
+                        {% set vp = active_chat.get('visitorProfile') if active_chat else None %}
+                        {% if vp %}
+                        <span class="badge bg-dark text-white" style="font-size:0.7rem;" title="État de reconnaissance visiteur">
+                            <i class="bi bi-person-check me-1"></i>{{ vp.get('state', 'anonymous_visitor')|replace('_', ' ')|title }}
+                        </span>
+                        {% if vp.get('deviceMetadata') %}
+                        <span class="badge bg-light text-dark border" style="font-size:0.7rem;">
+                            {{ vp.deviceMetadata.get('deviceCategory', '') }} · {{ vp.deviceMetadata.get('browser', '') }}/{{ vp.deviceMetadata.get('os', '') }}
+                        </span>
+                        {% endif %}
+                        {% else %}
                         <span class="chat-verified-pill"><i class="bi bi-shield-check me-1"></i>Vérifié 3M</span>
+                        {% endif %}
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-danger rounded-2 py-1 px-2.5 fw-semibold" style="font-size: 0.76rem;" onclick="clearActiveThread()">
                         <i class="bi bi-trash3 me-1"></i>Vider la discussion

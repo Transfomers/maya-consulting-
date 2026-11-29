@@ -25,7 +25,8 @@ import ChatPage from "./Pages/ChatPage";
 import AccountPage from "./Pages/AccountPage";
 import ClientAuthPage from "./Pages/ClientAuthPage";
 import { initNotificationAudioUnlock } from "./utils/notificationSound";
-import { restoreClientSession } from "./utils/customerAccounts";
+import { restoreClientSession, getCurrentClient } from "./utils/customerAccounts";
+import { recognizeVisitor, linkVisitorToAuthenticatedAccount } from "./utils/visitorRecognition";
 import "./styles/Responsive.css"; // correctifs mobile, chargé en dernier
 
 installFrenchFormMessages();
@@ -53,7 +54,24 @@ function App() {
   useEffect(() => {
     initNotificationAudioUnlock();
     restoreClientSession();
-    return startPendingContactsSync();
+    recognizeVisitor(window.location.pathname).then(() => {
+      const activeAcct = getCurrentClient();
+      if (activeAcct && (activeAcct.accountNumber || activeAcct.id)) {
+        linkVisitorToAuthenticatedAccount(activeAcct);
+      }
+    });
+    const onAuthChanged = () => {
+      const activeAcct = getCurrentClient();
+      if (activeAcct && (activeAcct.accountNumber || activeAcct.id)) {
+        linkVisitorToAuthenticatedAccount(activeAcct);
+      }
+    };
+    window.addEventListener("3m-client-auth-changed", onAuthChanged);
+    const stopSync = startPendingContactsSync();
+    return () => {
+      window.removeEventListener("3m-client-auth-changed", onAuthChanged);
+      if (typeof stopSync === "function") stopSync();
+    };
   }, []);
 
   return (

@@ -2163,7 +2163,8 @@ def users():
             User.is_deleted == False,
             User.role == 'client'
         ).distinct().all()
-    return render_template('admin/users.html', users=users)
+    user_avatars, user_identities = _build_user_profile_meta(users)
+    return render_template('admin/users.html', users=users, user_avatars=user_avatars, user_identities=user_identities)
 
 @admin.route('/admin/user/edit/<int:id>', methods=['GET', 'POST'])
 @login_required
@@ -2225,7 +2226,17 @@ def edit_user(id):
     except Exception as e:
         logger.warning(f"Error loading client chat in edit_user: {e}")
 
-    return render_template('admin/edit_user.html', user=user, chat=chat)
+    u_avatars, u_identities = _build_user_profile_meta([user])
+    client_avatar = u_avatars.get(user.id) or (chat.get('clientAvatar') if chat else '')
+    visitor_profile = u_identities.get(user.id)
+    return render_template(
+        'admin/edit_user.html',
+        user=user,
+        chat=chat,
+        client_avatar=client_avatar,
+        visitor_profile=visitor_profile,
+        is_super_admin=(current_user.role == 'super_admin'),
+    )
 
 @admin.route('/admin/user/toggle_status/<int:id>', methods=['POST'])
 @login_required
@@ -6746,32 +6757,165 @@ def toggle_bus_promo(id):
     flash(f"Offre promotionnelle {'activée' if bus.is_promo else 'retirée'} pour le véhicule {bus.brand} {bus.model} !", 'success')
     return redirect(url_for('admin.buses'))
 
-def _enrich_chat_profile(chat, customers):
-    """Hydrate clientAvatar / clientCity / clientAddress from exp_db.customers if missing on chat."""
-    if not chat or not isinstance(customers, list):
+def _extract_avatar(obj):
+    if not isinstance(obj, dict):
+        return ''
+    for key in ('avatar', 'clientAvatar', 'photoURL', 'profilePicture', 'picture'):
+        val = obj.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    attrs = obj.get('identityAttributes')
+    if isinstance(attrs, dict):
+        av_attr = attrs.get('avatar')
+        if isinstance(av_attr, dict) and isinstance(av_attr.get('value'), str) and av_attr['value'].strip():
+            return av_attr['value'].strip()
+    return ''
+
+
+def _build_user_profile_meta(users_list):
+    """Resolve client profile avatars and visitor recognition profiles from Express db.json."""
+    user_avatars = {}
+    user_identities = {}
+    try:
+        import json as _json
+        db_path = current_app.config.get('EXPRESS_DB_JSON')
+        if not db_path or not os.path.exists(db_path):
+            return user_avatars, user_identities
+        with open(db_path, 'r', encoding='utf-8') as f:
+            exp_db = _json.load(f)
+        customers = exp_db.get('customers', []) or []
+        chats_list = exp_db.get('chats', []) or []
+        vprofiles = exp_db.get('visitorProfiles', []) or []
+
+        def _digits(s):
+            return ''.join(ch for ch in str(s or '') if ch.isdigit())
+
+        for u in users_list:
+            uname = str(u.username or '').strip().upper()
+            uemail = str(u.email or '').strip().lower()
+            uphone = _digits(u.phone)
+            avatar = ''
+            vprof = None
+
+            # 1. Check customers
+            for c in customers:
+                if not isinstance(c, dict):
+                    continue
+                acct = str(c.get('accountNumber') or c.get('id') or '').strip().upper()
+                em = str(c.get('email') or '').strip().lower()
+                gem = str(c.get('googleEmail') or '').strip().lower()
+                ph = _digits(c.get('phone'))
+                if (
+                    (uname and acct and uname == acct)
+                    or (uemail and (uemail == em or uemail == gem))
+                    or (len(uphone) >= 8 and len(ph) >= 8 and uphone[-8:] == ph[-8:])
+                ):
+                    av = _extract_avatar(c)
+                    if av:
+                        avatar = av
+                        break
+
+            # 2. Fallback to chats for avatar
+            if not avatar:
+                for ch in chats_list:
+                    if not isinstance(ch, dict):
+                        continue
+                    cid = str(ch.get('clientId') or ch.get('id') or '').strip().upper()
+                    em = str(ch.get('clientEmail') or '').strip().lower()
+                    ph = _digits(ch.get('clientPhone'))
+                    if (
+                        (uname and cid and uname == cid)
+                        or (uemail and em and uemail == em)
+                        or (len(uphone) >= 8 and len(ph) >= 8 and uphone[-8:] == ph[-8:])
+                    ):
+                        av = _extract_avatar(ch)
+                        if av:
+                            avatar = av
+                            break
+
+            # 3. Match visitorProfiles for recognition state & identity provenance
+            for vp in vprofiles:
+                if not isinstance(vp, dict):
+                    continue
+                v_cid = str(vp.get('clientId') or '').strip().upper()
+                v_vid = str(vp.get('visitorId') or '').strip().upper()
+                attrs = vp.get('identityAttributes') or {}
+                v_em = str((attrs.get('email') or {}).get('value') or '').strip().lower()
+                v_ph = _digits((attrs.get('phone') or {}).get('value'))
+                if (
+                    (uname and (uname == v_cid or uname == v_vid))
+                    or (uemail and v_em and uemail == v_em)
+                    or (len(uphone) >= 8 and len(v_ph) >= 8 and uphone[-8:] == v_ph[-8:])
+                ):
+                    vprof = vp
+                    if not avatar:
+                        avatar = _extract_avatar(vp)
+                    break
+
+            if avatar:
+                user_avatars[u.id] = avatar
+            if vprof:
+                user_identities[u.id] = vprof
+    except Exception as e:
+        logger.warning(f"Error building user profile meta: {e}")
+    return user_avatars, user_identities
+
+
+def _enrich_chat_profile(chat, customers, visitor_profiles=None):
+    """Hydrate clientAvatar / clientCity / clientAddress & visitorProfile from exp_db."""
+    if not chat:
         return
     cid = str(chat.get('clientId') or chat.get('id') or '').strip().upper()
+    vid = str(chat.get('visitorId') or '').strip().upper()
     cemail = str(chat.get('clientEmail') or '').strip().lower()
     cphone = ''.join(ch for ch in str(chat.get('clientPhone') or '') if ch.isdigit())
-    for cust in customers:
-        if not isinstance(cust, dict):
-            continue
-        acct = str(cust.get('accountNumber') or cust.get('id') or '').strip().upper()
-        em = str(cust.get('email') or '').strip().lower()
-        ph = ''.join(ch for ch in str(cust.get('phone') or '') if ch.isdigit())
-        matched = (
-            (cid and acct and cid == acct) or
-            (cemail and em and cemail == em) or
-            (len(cphone) >= 8 and len(ph) >= 8 and cphone[-8:] == ph[-8:])
-        )
-        if matched:
-            if not chat.get('clientAvatar') and cust.get('avatar'):
-                chat['clientAvatar'] = cust.get('avatar')
-            if not chat.get('clientCity') and cust.get('city'):
-                chat['clientCity'] = cust.get('city')
-            if not chat.get('clientAddress') and cust.get('address'):
-                chat['clientAddress'] = cust.get('address')
-            break
+
+    if isinstance(customers, list):
+        for cust in customers:
+            if not isinstance(cust, dict):
+                continue
+            acct = str(cust.get('accountNumber') or cust.get('id') or '').strip().upper()
+            em = str(cust.get('email') or '').strip().lower()
+            gem = str(cust.get('googleEmail') or '').strip().lower()
+            ph = ''.join(ch for ch in str(cust.get('phone') or '') if ch.isdigit())
+            matched = (
+                (cid and acct and cid == acct) or
+                (cemail and (cemail == em or cemail == gem)) or
+                (len(cphone) >= 8 and len(ph) >= 8 and cphone[-8:] == ph[-8:])
+            )
+            if matched:
+                av = _extract_avatar(cust)
+                if av:
+                    chat['clientAvatar'] = av
+                if not chat.get('clientCity') and cust.get('city'):
+                    chat['clientCity'] = cust.get('city')
+                if not chat.get('clientAddress') and cust.get('address'):
+                    chat['clientAddress'] = cust.get('address')
+                if not chat.get('clientEmail') and (cust.get('googleEmail') or cust.get('email')):
+                    chat['clientEmail'] = cust.get('googleEmail') or cust.get('email')
+                break
+
+    if isinstance(visitor_profiles, list):
+        for vp in visitor_profiles:
+            if not isinstance(vp, dict):
+                continue
+            v_cid = str(vp.get('clientId') or '').strip().upper()
+            v_vid = str(vp.get('visitorId') or '').strip().upper()
+            attrs = vp.get('identityAttributes') or {}
+            v_em = str((attrs.get('email') or {}).get('value') or '').strip().lower()
+            v_ph = ''.join(ch for ch in str((attrs.get('phone') or {}).get('value') or '') if ch.isdigit())
+            if (
+                (vid and vid == v_vid)
+                or (cid and (cid == v_cid or cid == v_vid))
+                or (cemail and v_em and cemail == v_em)
+                or (len(cphone) >= 8 and len(v_ph) >= 8 and cphone[-8:] == v_ph[-8:])
+            ):
+                chat['visitorProfile'] = vp
+                if not chat.get('clientAvatar'):
+                    av = _extract_avatar(vp)
+                    if av:
+                        chat['clientAvatar'] = av
+                break
 
 
 @admin.route('/admin/chats')
@@ -6782,12 +6926,14 @@ def chats():
     db_path = current_app.config['EXPRESS_DB_JSON']
     chat_threads = []
     customers = []
+    visitor_profiles = []
     if os.path.exists(db_path):
         try:
             with open(db_path, 'r', encoding='utf-8') as f:
                 exp_db = _json.load(f)
             chat_threads = exp_db.get('chats', [])
             customers = exp_db.get('customers', [])
+            visitor_profiles = exp_db.get('visitorProfiles', [])
         except Exception as e:
             current_app.logger.warning(f"Error reading chats from db.json: {e}")
     # Conversations fusionnées ou sans message client réel : on garde uniquement les vrais échanges clients
@@ -6807,7 +6953,7 @@ def chats():
     chat_threads = [c for c in chat_threads if _is_real_thread(c)]
     for th in chat_threads:
         th['messages'] = [m for m in (th.get('messages') or []) if not str(m.get('id') or '').startswith('msg-welcome')]
-        _enrich_chat_profile(th, customers)
+        _enrich_chat_profile(th, customers, visitor_profiles)
 
     # Conversations centralisées : un administrateur ne voit que celles qu'il a le droit de voir
     from app.models import Conversation as _Conv

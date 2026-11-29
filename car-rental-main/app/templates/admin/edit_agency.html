@@ -16,13 +16,13 @@
 
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="name" class="form-label">Nom de l'Agence</label>
                             <input type="text" class="form-control" id="name" name="name" value="{{ agency.name }}" required>
                             <div class="invalid-feedback">Le nom de l'agence est obligatoire.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="city" class="form-label">Ville Siège / Hub Principal</label>
                             <select class="form-select" id="city" name="city" required>
                                 <option value="Douala" {% if agency.city == 'Douala' %}selected{% endif %}>Douala</option>
@@ -34,17 +34,17 @@
                             <div class="invalid-feedback">La ville de l'agence est obligatoire.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <label for="address" class="form-label">Adresse Complète</label>
                             <input type="text" class="form-control" id="address" name="address" value="{{ agency.address or '' }}" placeholder="Ex: Rue Akwa, face ancienne boulangerie, Douala">
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="phone" class="form-label">Numéro de Téléphone Professionnel</label>
                             <input type="tel" class="form-control" id="phone" name="phone" value="{{ agency.phone or '' }}" placeholder="Ex: +237 670 123 456">
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="email" class="form-label">Adresse Email de Contact</label>
                             <input type="email" class="form-control" id="email" name="email" value="{{ agency.email or '' }}" placeholder="Ex: contact@finevoyage.cm">
                         </div>

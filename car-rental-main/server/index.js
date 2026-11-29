@@ -3719,6 +3719,643 @@ app.post("/api/visitors", (req, res) => {
 });
 
 /* ==========================================================================
+   3M SERVICES — AUTOMATIC VISITOR RECOGNITION & IDENTITY ENRICHMENT
+   Privacy-conscious, first-party cookie recognition, progressive enrichment,
+   OTP phone verification, secure account linking & admin audit history.
+   ========================================================================== */
+
+const VISITOR_COOKIE_NAME = "3m_visitor_id";
+const VISITOR_RETENTION_DAYS = 90;
+
+const VISITOR_STATE_RANK = {
+  anonymous_visitor: 1,
+  returning_visitor: 2,
+  identified_unverified: 3,
+  phone_verified_client: 4,
+  authenticated_client: 5,
+};
+
+function parseCookies(req) {
+  const out = {};
+  const raw = req.headers.cookie || "";
+  raw.split(";").forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      try {
+        out[k] = decodeURIComponent(v);
+      } catch (_) {
+        out[k] = v;
+      }
+    }
+  });
+  return out;
+}
+
+function parseMinimalDeviceMetadata(req, bodyMeta = {}) {
+  const ua = String(req.headers["user-agent"] || "");
+  const acceptLang = String(req.headers["accept-language"] || "").split(",")[0] || "";
+  let deviceCategory = "desktop";
+  if (/ipad|tablet|playbook|silk/i.test(ua)) deviceCategory = "tablet";
+  else if (/mobile|iphone|ipod|android.*mobile|windows phone/i.test(ua)) deviceCategory = "mobile";
+
+  let browser = "Autre";
+  if (/Edg\//i.test(ua)) browser = "Edge";
+  else if (/OPR\/|Opera/i.test(ua)) browser = "Opera";
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = "Chrome";
+  else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = "Safari";
+  else if (/Firefox\//i.test(ua)) browser = "Firefox";
+
+  let os = "Autre";
+  if (/Windows/i.test(ua)) os = "Windows";
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
+  else if (/Android/i.test(ua)) os = "Android";
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
+  else if (/Linux/i.test(ua)) os = "Linux";
+
+  return {
+    deviceCategory,
+    browser,
+    os,
+    language: String(bodyMeta.language || acceptLang || "fr").slice(0, 16),
+    timezone: String(bodyMeta.timezone || "Africa/Douala").slice(0, 64),
+    approxLocation: String(bodyMeta.approxLocation || "").trim().slice(0, 80),
+  };
+}
+
+function upgradeVisitorState(profile, nextState) {
+  const curRank = VISITOR_STATE_RANK[profile.state] || 0;
+  const nextRank = VISITOR_STATE_RANK[nextState] || 0;
+  if (nextRank > curRank) {
+    profile.state = nextState;
+  }
+}
+
+function setIdentityAttribute(profile, field, value, source, verificationStatus, actor = "visitor") {
+  const cleanVal = typeof value === "string" ? value.trim() : value;
+  if (!cleanVal) return { updated: false, reason: "empty" };
+  profile.identityAttributes = profile.identityAttributes || {};
+  profile.profileHistory = profile.profileHistory || [];
+  const existing = profile.identityAttributes[field];
+
+  // Strict privacy & integrity rule: never overwrite a verified attribute with a suggested/unverified value
+  if (
+    existing &&
+    existing.verificationStatus === "verified" &&
+    verificationStatus !== "verified" &&
+    actor !== "admin_correction"
+  ) {
+    return { updated: false, reason: "protected_verified" };
+  }
+
+  const nowIso = new Date().toISOString();
+  const prevVal = existing ? existing.value : "";
+  if (prevVal === cleanVal && existing && existing.verificationStatus === verificationStatus) {
+    return { updated: false, reason: "unchanged" };
+  }
+
+  profile.identityAttributes[field] = {
+    value: cleanVal,
+    source: source || "manual",
+    verificationStatus: verificationStatus || "unverified",
+    updatedAt: nowIso,
+  };
+  profile.profileHistory.unshift({
+    timestamp: nowIso,
+    actor,
+    action: existing ? "attribute_updated" : "attribute_added",
+    field,
+    oldValue: prevVal,
+    newValue: cleanVal,
+    source: source || "manual",
+    verificationStatus: verificationStatus || "unverified",
+  });
+  profile.profileHistory = profile.profileHistory.slice(0, 60);
+  return { updated: true };
+}
+
+function pruneExpiredAnonymousVisitors(db) {
+  if (!Array.isArray(db.visitorProfiles)) return;
+  const nowMs = Date.now();
+  db.visitorProfiles = db.visitorProfiles.filter((vp) => {
+    if (!vp) return false;
+    if (vp.clientId || vp.state === "authenticated_client" || vp.state === "phone_verified_client") return true;
+    if (!vp.retentionExpiresAt) return true;
+    return new Date(vp.retentionExpiresAt).getTime() > nowMs;
+  });
+}
+
+function sanitizeVisitorForClient(vp, hasPreviousChat = false) {
+  if (!vp) return null;
+  return {
+    visitorId: vp.visitorId,
+    clientId: vp.clientId || null,
+    sessionId: vp.sessionId,
+    state: vp.state,
+    visitCount: vp.visitCount || 1,
+    deviceMetadata: vp.deviceMetadata || {},
+    identityAttributes: vp.identityAttributes || {},
+    pendingSuggestions: (vp.pendingSuggestions || []).filter((s) => s.status === "pending"),
+    consentRecords: vp.consentRecords || [],
+    preferences: vp.preferences || {},
+    hasPreviousChat,
+    lastActivity: vp.lastActivity,
+  };
+}
+
+app.post("/api/visitors/recognize", (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  pruneExpiredAnonymousVisitors(db);
+
+  const cookies = parseCookies(req);
+  const body = req.body || {};
+  const incomingId = String(cookies[VISITOR_COOKIE_NAME] || body.visitorId || "").trim();
+  const nowIso = new Date().toISOString();
+  const expiresIso = new Date(Date.now() + VISITOR_RETENTION_DAYS * 86400 * 1000).toISOString();
+  const deviceMetadata = parseMinimalDeviceMetadata(req, body.deviceMetadata || {});
+
+  let profile = incomingId ? db.visitorProfiles.find((v) => v.visitorId === incomingId) : null;
+  let isReturning = false;
+
+  if (profile) {
+    isReturning = true;
+    profile.visitCount = (profile.visitCount || 1) + 1;
+    profile.sessionId = `SES-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+    profile.deviceMetadata = { ...(profile.deviceMetadata || {}), ...deviceMetadata };
+    profile.lastPage = String(body.page || profile.lastPage || "/").slice(0, 160);
+    profile.lastActivity = nowIso;
+    profile.retentionExpiresAt = expiresIso;
+    if (profile.state === "anonymous_visitor") {
+      upgradeVisitorState(profile, "returning_visitor");
+    }
+  } else {
+    const newId = `VIS-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+    profile = {
+      visitorId: newId,
+      clientId: null,
+      sessionId: `SES-${crypto.randomBytes(6).toString("hex").toUpperCase()}`,
+      state: "anonymous_visitor",
+      visitCount: 1,
+      deviceMetadata,
+      identityAttributes: {},
+      pendingSuggestions: [],
+      consentRecords: [
+        {
+          type: "first_party_session",
+          granted: true,
+          timestamp: nowIso,
+          note: "Reconnaissance de session première partie (sans empreinte invasive)",
+        },
+      ],
+      preferences: body.preferences && typeof body.preferences === "object" ? body.preferences : {},
+      lastPage: String(body.page || "/").slice(0, 160),
+      createdAt: nowIso,
+      lastActivity: nowIso,
+      retentionExpiresAt: expiresIso,
+      profileHistory: [
+        {
+          timestamp: nowIso,
+          actor: "system",
+          action: "visitor_created",
+          field: "state",
+          oldValue: "",
+          newValue: "anonymous_visitor",
+          source: "system",
+          verificationStatus: "unverified",
+        },
+      ],
+    };
+    db.visitorProfiles.unshift(profile);
+  }
+
+  writeDb(db);
+
+  // Set secure first-party cookie (SameSite=Lax, HttpOnly)
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
+  const cookieParts = [
+    `${VISITOR_COOKIE_NAME}=${encodeURIComponent(profile.visitorId)}`,
+    "Path=/",
+    `Max-Age=${VISITOR_RETENTION_DAYS * 86400}`,
+    "SameSite=Lax",
+    "HttpOnly",
+  ];
+  if (isHttps) cookieParts.push("Secure");
+  res.setHeader("Set-Cookie", cookieParts.join("; "));
+
+  const chats = db.chats || [];
+  const hasPrevChat = chats.some(
+    (c) => !c.mergedInto && (c.id === profile.visitorId || c.clientId === profile.visitorId || (profile.clientId && (c.id === profile.clientId || c.clientId === profile.clientId)))
+  );
+
+  return res.json({
+    ok: true,
+    isReturning,
+    profile: sanitizeVisitorForClient(profile, hasPrevChat),
+  });
+});
+
+app.post("/api/visitors/enrich", async (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  db.customers = db.customers || [];
+
+  const cookies = parseCookies(req);
+  const body = req.body || {};
+  const visitorId = String(cookies[VISITOR_COOKIE_NAME] || body.visitorId || "").trim();
+  if (!visitorId) {
+    return res.status(400).json({ error: "Identifiant visiteur requis." });
+  }
+
+  let profile = db.visitorProfiles.find((v) => v.visitorId === visitorId);
+  if (!profile) {
+    return res.status(404).json({ error: "Profil visiteur introuvable." });
+  }
+
+  const nowIso = new Date().toISOString();
+  const { fullName, phone, email, companyName, companyWebsite, consentEnrichment, googleProfile } = body;
+
+  if (typeof consentEnrichment === "boolean") {
+    profile.consentRecords = profile.consentRecords || [];
+    profile.consentRecords.unshift({
+      type: "identity_enrichment",
+      granted: consentEnrichment,
+      timestamp: nowIso,
+      note: consentEnrichment ? "Consentement accordé par le visiteur" : "Enrichissement refusé par le visiteur",
+    });
+    profile.consentRecords = profile.consentRecords.slice(0, 30);
+  }
+
+  // Voluntary manual entries
+  if (fullName) setIdentityAttribute(profile, "fullName", fullName, "manual", "unverified", "visitor");
+  if (phone) setIdentityAttribute(profile, "phone", phone, "manual", "unverified", "visitor");
+  if (email) setIdentityAttribute(profile, "email", email.toLowerCase(), "manual", "unverified", "visitor");
+  if (companyName) setIdentityAttribute(profile, "companyName", companyName, "manual", "unverified", "visitor");
+  if (companyWebsite) setIdentityAttribute(profile, "companyWebsite", companyWebsite, "manual", "unverified", "visitor");
+
+  // Google OAuth basic profile (only when visitor explicitly chose Google Sign-In)
+  if (googleProfile && typeof googleProfile === "object") {
+    if (googleProfile.email) {
+      setIdentityAttribute(profile, "email", String(googleProfile.email).toLowerCase(), "google_oauth", "verified", "google_oauth");
+    }
+    if (googleProfile.name) {
+      setIdentityAttribute(profile, "fullName", String(googleProfile.name), "google_oauth", "verified", "google_oauth");
+    }
+    if (googleProfile.avatar) {
+      const safeAv = sanitizeAvatar(googleProfile.avatar);
+      if (safeAv) setIdentityAttribute(profile, "avatar", safeAv, "google_oauth", "verified", "google_oauth");
+    }
+  }
+
+  // Match against existing client records (phone or email) without auto-verifying
+  const phoneDigits = String(phone || "").replace(/[^0-9]/g, "");
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  let matchedCustomer = null;
+  if (phoneDigits.length >= 8 || cleanEmail) {
+    matchedCustomer = db.customers.find((c) => {
+      const cDigits = String(c.phone || "").replace(/[^0-9]/g, "");
+      const cEmail = String(c.email || "").trim().toLowerCase();
+      return (
+        (phoneDigits.length >= 8 && cDigits.length >= 8 && cDigits.slice(-8) === phoneDigits.slice(-8)) ||
+        (cleanEmail && cEmail && cEmail === cleanEmail)
+      );
+    });
+  }
+
+  profile.pendingSuggestions = profile.pendingSuggestions || [];
+  if (matchedCustomer && matchedCustomer.name && !profile.identityAttributes.fullName?.value) {
+    const existsPending = profile.pendingSuggestions.some(
+      (s) => s.field === "fullName" && s.value === matchedCustomer.name && s.status === "pending"
+    );
+    if (!existsPending) {
+      profile.pendingSuggestions.push({
+        id: `SUG-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+        field: "fullName",
+        value: matchedCustomer.name,
+        source: "existing_client_match",
+        verificationStatus: "suggested",
+        createdAt: nowIso,
+        status: "pending",
+      });
+    }
+  }
+
+  // Optional legally configured Caller-ID provider (ONLY if explicitly configured via env var + visitor consented)
+  if (consentEnrichment === true && phoneDigits.length >= 8 && process.env.CALLER_ID_PROVIDER_URL) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      const url = `${process.env.CALLER_ID_PROVIDER_URL}?phone=${encodeURIComponent(phone)}`;
+      const headers = {};
+      if (process.env.CALLER_ID_PROVIDER_KEY) {
+        headers["Authorization"] = `Bearer ${process.env.CALLER_ID_PROVIDER_KEY}`;
+      }
+      const resp = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
+      if (resp.ok) {
+        const providerData = await resp.json();
+        if (providerData && providerData.suggestedName) {
+          profile.pendingSuggestions.push({
+            id: `SUG-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+            field: "fullName",
+            value: String(providerData.suggestedName).trim().slice(0, 80),
+            source: "caller_id_provider",
+            verificationStatus: "suggested",
+            createdAt: nowIso,
+            status: "pending",
+          });
+        }
+      }
+    } catch (_) {
+      // Never fabricate identity data on provider error
+    }
+  }
+
+  if (fullName || phone || email) {
+    upgradeVisitorState(profile, "identified_unverified");
+  }
+  profile.lastActivity = nowIso;
+  writeDb(db);
+
+  return res.json({
+    ok: true,
+    matchedExistingClient: Boolean(matchedCustomer),
+    profile: sanitizeVisitorForClient(profile),
+  });
+});
+
+app.post("/api/visitors/attributes/respond", (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  const cookies = parseCookies(req);
+  const { visitorId: bodyVid, suggestionId, action, editedValue } = req.body || {};
+  const visitorId = String(cookies[VISITOR_COOKIE_NAME] || bodyVid || "").trim();
+  const profile = db.visitorProfiles.find((v) => v.visitorId === visitorId);
+  if (!profile) return res.status(404).json({ error: "Profil visiteur introuvable." });
+
+  const sug = (profile.pendingSuggestions || []).find((s) => s.id === suggestionId && s.status === "pending");
+  if (!sug) return res.status(404).json({ error: "Suggestion introuvable." });
+
+  const nowIso = new Date().toISOString();
+  if (action === "confirm") {
+    sug.status = "confirmed";
+    setIdentityAttribute(profile, sug.field, sug.value, sug.source, "unverified", "visitor_confirmed");
+  } else if (action === "edit" && editedValue) {
+    sug.status = "confirmed";
+    setIdentityAttribute(profile, sug.field, String(editedValue).trim(), "manual", "unverified", "visitor_edited");
+  } else if (action === "reject") {
+    sug.status = "rejected";
+    profile.profileHistory = profile.profileHistory || [];
+    profile.profileHistory.unshift({
+      timestamp: nowIso,
+      actor: "visitor",
+      action: "suggestion_rejected",
+      field: sug.field,
+      oldValue: sug.value,
+      newValue: "",
+      source: sug.source,
+      verificationStatus: "suggested",
+    });
+  } else {
+    return res.status(400).json({ error: "Action invalide (confirm, edit ou reject)." });
+  }
+
+  profile.lastActivity = nowIso;
+  writeDb(db);
+  return res.json({ ok: true, profile: sanitizeVisitorForClient(profile) });
+});
+
+app.post("/api/visitors/otp/request", (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  const cookies = parseCookies(req);
+  const { visitorId: bodyVid, phone } = req.body || {};
+  const visitorId = String(cookies[VISITOR_COOKIE_NAME] || bodyVid || "").trim();
+  const cleanPhone = String(phone || "").trim();
+  if (!visitorId || cleanPhone.replace(/[^0-9]/g, "").length < 8) {
+    return res.status(400).json({ error: "Numéro de téléphone valide requis." });
+  }
+  const profile = db.visitorProfiles.find((v) => v.visitorId === visitorId);
+  if (!profile) return res.status(404).json({ error: "Profil visiteur introuvable." });
+
+  const code = String(crypto.randomInt(100000, 999999));
+  const salt = crypto.randomBytes(8).toString("hex");
+  const hash = crypto.scryptSync(code, salt, 32).toString("hex");
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+  profile.phoneOtp = {
+    phone: cleanPhone,
+    salt,
+    hash,
+    expiresAt,
+    attempts: 0,
+  };
+  setIdentityAttribute(profile, "phone", cleanPhone, "manual", "unverified", "visitor");
+  profile.lastActivity = new Date().toISOString();
+  writeDb(db);
+
+  // In production, integrate SMS/WhatsApp provider via env; never leak code if SMS_PROVIDER_URL is configured
+  const payload = {
+    ok: true,
+    expiresInSeconds: 600,
+    message: "Code de vérification OTP généré pour votre numéro.",
+  };
+  if (!process.env.SMS_PROVIDER_URL) {
+    payload.devHintCode = code;
+  }
+  return res.json(payload);
+});
+
+app.post("/api/visitors/otp/verify", (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  db.customers = db.customers || [];
+  const cookies = parseCookies(req);
+  const { visitorId: bodyVid, code } = req.body || {};
+  const visitorId = String(cookies[VISITOR_COOKIE_NAME] || bodyVid || "").trim();
+  const profile = db.visitorProfiles.find((v) => v.visitorId === visitorId);
+  if (!profile || !profile.phoneOtp) {
+    return res.status(400).json({ error: "Aucune demande OTP active." });
+  }
+  if (new Date(profile.phoneOtp.expiresAt).getTime() < Date.now()) {
+    delete profile.phoneOtp;
+    writeDb(db);
+    return res.status(400).json({ error: "Code OTP expiré. Veuillez en demander un nouveau." });
+  }
+  if ((profile.phoneOtp.attempts || 0) >= 5) {
+    delete profile.phoneOtp;
+    writeDb(db);
+    return res.status(429).json({ error: "Trop de tentatives. Demandez un nouveau code OTP." });
+  }
+
+  const candidateHash = crypto.scryptSync(String(code || "").trim(), profile.phoneOtp.salt, 32).toString("hex");
+  const match = crypto.timingSafeEqual(Buffer.from(candidateHash, "hex"), Buffer.from(profile.phoneOtp.hash, "hex"));
+  if (!match) {
+    profile.phoneOtp.attempts = (profile.phoneOtp.attempts || 0) + 1;
+    writeDb(db);
+    return res.status(400).json({ error: "Code OTP incorrect." });
+  }
+
+  const verifiedPhone = profile.phoneOtp.phone;
+  delete profile.phoneOtp;
+  setIdentityAttribute(profile, "phone", verifiedPhone, "otp_sms", "verified", "otp_verification");
+  upgradeVisitorState(profile, "phone_verified_client");
+
+  // Assign permanent Client ID only upon verified identification
+  if (!profile.clientId) {
+    const phoneDigits = verifiedPhone.replace(/[^0-9]/g, "");
+    let existing = db.customers.find((c) => {
+      const d = String(c.phone || "").replace(/[^0-9]/g, "");
+      return phoneDigits.length >= 8 && d.length >= 8 && d.slice(-8) === phoneDigits.slice(-8);
+    });
+    if (existing) {
+      profile.clientId = existing.accountNumber || existing.id;
+      existing.phoneVerified = true;
+      existing.visitorId = profile.visitorId;
+      existing.visitorState = profile.state;
+    } else {
+      const acct = `3M-CLI-${Math.floor(100000 + Math.random() * 900000)}`;
+      profile.clientId = acct;
+      db.customers.unshift({
+        id: acct,
+        accountNumber: acct,
+        name: profile.identityAttributes?.fullName?.value || "Client Vérifié 3M",
+        phone: verifiedPhone,
+        email: profile.identityAttributes?.email?.value || "",
+        phoneVerified: true,
+        visitorId: profile.visitorId,
+        visitorState: profile.state,
+        status: "Actif VIP",
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  profile.lastActivity = new Date().toISOString();
+  writeDb(db);
+  return res.json({ ok: true, clientId: profile.clientId, profile: sanitizeVisitorForClient(profile) });
+});
+
+app.post("/api/visitors/link-account", (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  db.customers = db.customers || [];
+  db.chats = db.chats || [];
+
+  const cookies = parseCookies(req);
+  const { visitorId: bodyVid, clientId, accountNumber, email, name, phone, avatar, provider } = req.body || {};
+  const visitorId = String(cookies[VISITOR_COOKIE_NAME] || bodyVid || "").trim();
+  const targetClientId = String(accountNumber || clientId || "").trim();
+
+  if (!visitorId || !targetClientId) {
+    return res.status(400).json({ error: "visitorId et clientId requis pour l'association." });
+  }
+
+  let profile = db.visitorProfiles.find((v) => v.visitorId === visitorId);
+  const nowIso = new Date().toISOString();
+  if (!profile) {
+    profile = {
+      visitorId,
+      clientId: targetClientId,
+      sessionId: `SES-${crypto.randomBytes(6).toString("hex").toUpperCase()}`,
+      state: "authenticated_client",
+      visitCount: 1,
+      deviceMetadata: parseMinimalDeviceMetadata(req),
+      identityAttributes: {},
+      pendingSuggestions: [],
+      consentRecords: [],
+      createdAt: nowIso,
+      lastActivity: nowIso,
+      profileHistory: [],
+    };
+    db.visitorProfiles.unshift(profile);
+  }
+
+  profile.clientId = targetClientId;
+  upgradeVisitorState(profile, "authenticated_client");
+
+  const src = provider === "google" ? "google_oauth" : "authenticated_account";
+  if (name) setIdentityAttribute(profile, "fullName", name, src, "verified", "account_link");
+  if (email) setIdentityAttribute(profile, "email", String(email).toLowerCase(), src, "verified", "account_link");
+  if (phone) setIdentityAttribute(profile, "phone", phone, src, "verified", "account_link");
+  const safeAvatar = sanitizeAvatar(avatar);
+  if (safeAvatar) setIdentityAttribute(profile, "avatar", safeAvatar, src, "verified", "account_link");
+
+  // Attach visitor metadata to customer record (avoiding duplicate customer records)
+  const customer = db.customers.find(
+    (c) =>
+      String(c.accountNumber || "").toUpperCase() === targetClientId.toUpperCase() ||
+      String(c.id || "").toUpperCase() === targetClientId.toUpperCase() ||
+      (email && String(c.email || "").toLowerCase() === String(email).toLowerCase())
+  );
+  if (customer) {
+    customer.visitorId = visitorId;
+    customer.visitorState = "authenticated_client";
+    customer.identityAttributes = profile.identityAttributes;
+    if (safeAvatar) customer.avatar = safeAvatar;
+  }
+
+  // Merge any temporary guest chat started under visitorId into the authenticated client chat without duplicates
+  const guestChat = db.chats.find((c) => !c.mergedInto && (c.id === visitorId || c.clientId === visitorId));
+  let clientChat = db.chats.find(
+    (c) => !c.mergedInto && (c.id === targetClientId || c.clientId === targetClientId)
+  );
+  if (guestChat && guestChat !== clientChat) {
+    if (clientChat) {
+      const existingIds = new Set((clientChat.messages || []).map((m) => m.id));
+      (guestChat.messages || []).forEach((m) => {
+        if (!existingIds.has(m.id)) clientChat.messages.push(m);
+      });
+      clientChat.messages.sort((a, b) => String(a.timestamp || "").localeCompare(String(b.timestamp || "")));
+      guestChat.mergedInto = clientChat.id;
+    } else {
+      guestChat.id = targetClientId;
+      guestChat.clientId = targetClientId;
+      guestChat.visitorId = visitorId;
+      clientChat = guestChat;
+    }
+  }
+  if (clientChat) {
+    clientChat.visitorId = visitorId;
+    clientChat.visitorState = "authenticated_client";
+    if (safeAvatar) clientChat.clientAvatar = safeAvatar;
+    if (name) clientChat.clientName = name;
+    if (email) clientChat.clientEmail = String(email).toLowerCase();
+    if (phone) clientChat.clientPhone = phone;
+  }
+
+  profile.lastActivity = nowIso;
+  writeDb(db);
+  return res.json({ ok: true, profile: sanitizeVisitorForClient(profile, Boolean(clientChat)) });
+});
+
+app.post("/api/admin/visitors/:id/correct", (req, res) => {
+  const db = readDb();
+  db.visitorProfiles = db.visitorProfiles || [];
+  const target = String(req.params.id || "").trim();
+  const { field, value, verified, actor } = req.body || {};
+  const allowedFields = ["fullName", "phone", "email", "companyName", "companyWebsite"];
+  if (!allowedFields.includes(field) || !value) {
+    return res.status(400).json({ error: "Champ ou valeur invalide." });
+  }
+  const profile = db.visitorProfiles.find((v) => v.visitorId === target || v.clientId === target);
+  if (!profile) return res.status(404).json({ error: "Profil visiteur introuvable." });
+
+  setIdentityAttribute(
+    profile,
+    field,
+    String(value).trim(),
+    "admin_manual",
+    verified ? "verified" : "unverified",
+    actor ? `admin:${actor}` : "admin_correction"
+  );
+  profile.lastActivity = new Date().toISOString();
+  writeDb(db);
+  return res.json({ ok: true, profile });
+});
+
+/* ==========================================================================
    PRODUCTION STATIC ASSETS & WEB APP SERVING
    ========================================================================== */
 

@@ -84,16 +84,16 @@ function PwaInstallPrompt() {
       className="pwa-compact-bar"
       style={{
         position: "fixed",
-        bottom: "16px",
-        right: "16px",
-        width: "calc(100% - 32px)",
-        maxWidth: "360px",
+        bottom: "96px",
+        right: "24px",
+        width: "calc(100% - 48px)",
+        maxWidth: "350px",
         backgroundColor: "#ffffff",
         borderRadius: "14px",
         padding: "12px 14px",
         boxShadow: "0 10px 30px rgba(0, 0, 0, 0.2), 0 1px 4px rgba(0,0,0,0.08)",
         border: "1px solid #e5e7eb",
-        zIndex: 999999,
+        zIndex: 999990,
         fontFamily: "'Poppins', -apple-system, BlinkMacSystemFont, sans-serif",
         animation: "slideInPwa 0.25s ease-out",
         boxSizing: "border-box"
@@ -106,7 +106,7 @@ function PwaInstallPrompt() {
         }
         @media (max-width: 480px) {
           .pwa-compact-bar {
-            bottom: 10px !important;
+            bottom: 86px !important;
             left: 10px !important;
             right: 10px !important;
             width: calc(100% - 20px) !important;

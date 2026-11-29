@@ -16,13 +16,13 @@
 
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="username" class="form-label">Nom d'Utilisateur</label>
                             <input type="text" class="form-control" id="username" name="username" value="{{ admin.username }}" required>
                             <div class="invalid-feedback">Le nom d'utilisateur est obligatoire.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="agency_id" class="form-label">Agence Affectée</label>
                             <select class="form-select" id="agency_id" name="agency_id" required>
                                 {% for agency in agencies %}
@@ -32,18 +32,18 @@
                             <div class="invalid-feedback">Veuillez sélectionner une agence.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="email" class="form-label">Adresse Email</label>
                             <input type="email" class="form-control" id="email" name="email" value="{{ admin.email }}" required>
                             <div class="invalid-feedback">Une adresse email valide est obligatoire.</div>
                         </div>
 
-                        <div class=\"col-12 col-md-6\">
+                        <div class="col-12 col-md-6">
                             <label for="phone" class="form-label">Numéro de Téléphone</label>
                             <input type="tel" class="form-control" id="phone" name="phone" value="{{ admin.phone or '' }}" placeholder="Ex: +237 670 111 222">
                         </div>
 
-                        <div class=\"col-12 col-md-12\">
+                        <div class="col-12 col-md-12">
                             <label for="password" class="form-label">Nouveau Mot de Passe (laisser vide pour ne pas modifier)</label>
                             <div class="input-group">
                                 <input type="password" class="form-control" id="password" name="password" autocomplete="new-password" placeholder="Saisir un nouveau mot de passe sécurisé">
