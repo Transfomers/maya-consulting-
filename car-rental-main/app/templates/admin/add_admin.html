@@ -7,7 +7,7 @@
     {% include 'admin/_subnav.html' %}
 
     <div class="row justify-content-center">
-        <div class="col-lg-8">
+        <div class="col-12 col-lg-10 col-xl-9">
             <div class="card border-0 shadow-sm p-4 fade-in" style="border-radius: 1.5rem;">
                 <div class="mb-4">
                     <h3 class="fw-bold"><i class="bi bi-person-plus-fill text-primary me-2"></i> Créer un Utilisateur Staff</h3>
@@ -16,14 +16,14 @@
 
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="username" class="form-label">Identifiant de Connexion</label>
                             <input type="text" class="form-control" id="username" name="username" placeholder="Ex: p_dupont" required
                                    pattern="[a-zA-Z0-9_]{3,20}">
                             <div class="invalid-feedback">Veuillez entrer un identifiant valide (3-20 caractères, alphanumérique).</div>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="role" class="form-label">Rôle / Fonction</label>
                             <select class="form-select" id="role" name="role" required>
                                 <option value="admin_agence" selected>Administrateur d'Agence</option>
@@ -33,7 +33,7 @@
                         </div>
 
                         {% if current_user.role == 'super_admin' %}
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="agency_id" class="form-label">Agence à Gérer</label>
                             <select class="form-select" id="agency_id" name="agency_id" required>
                                 <option value="" disabled selected>Choisir une agence à lier...</option>
@@ -45,18 +45,18 @@
                         </div>
                         {% endif %}
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="email" class="form-label">Adresse Email</label>
                             <input type="email" class="form-control" id="email" name="email" placeholder="Ex: admin@finevoyage.cm" required>
                             <div class="invalid-feedback">Veuillez entrer une adresse email valide.</div>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="phone" class="form-label">Numéro de Téléphone (Mobile Money)</label>
                             <input type="tel" class="form-control" id="phone" name="phone" placeholder="Ex: +237 670 123 456">
                         </div>
 
-                        <div class="col-md-12">
+                        <div class=\"col-12 col-md-12\">
                             <label for="password" class="form-label">Mot de passe de Connexion</label>
                             <div class="input-group">
                                 <input type="password" class="form-control" id="password" name="password" autocomplete="new-password" placeholder="Min. 8 caractères, 1 min, 1 chiffre, 1 spécial" required minlength="8">

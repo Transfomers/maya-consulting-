@@ -7,7 +7,7 @@
     {% include 'admin/_subnav.html' %}
 
     <div class="row justify-content-center">
-        <div class="col-lg-8">
+        <div class="col-12 col-lg-10 col-xl-9">
             <div class="card border-0 shadow-sm p-4 fade-in" style="border-radius: 1.5rem;">
                 <div class="mb-4">
                     <h3 class="fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i> Ajouter un Chauffeur</h3>
@@ -16,29 +16,29 @@
 
                 <form method="POST" class="needs-validation" novalidate>
                     <div class="row g-3 mb-4">
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="name" class="form-label">Nom et Prénom</label>
                             <input type="text" class="form-control" id="name" name="name" required>
                             <div class="invalid-feedback">Le nom est obligatoire.</div>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="phone" class="form-label">Téléphone</label>
                             <input type="text" class="form-control" id="phone" name="phone">
                         </div>
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="license_number" class="form-label">Numéro de Permis de Conduire</label>
                             <input type="text" class="form-control" id="license_number" name="license_number" required>
                             <div class="invalid-feedback">Le numéro de permis est obligatoire.</div>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="license_expiration" class="form-label">Date d'Expiration du Permis</label>
                             <input type="date" class="form-control" id="license_expiration" name="license_expiration">
                         </div>
 
-                        <div class="col-md-6">
+                        <div class=\"col-12 col-md-6\">
                             <label for="rating" class="form-label">Note Initiale VIP (sur 5.0)</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-white text-warning"><i class="bi bi-star-fill"></i></span>
@@ -48,7 +48,7 @@
                         </div>
 
                         {% if current_user.role == 'super_admin' %}
-                        <div class="col-md-12">
+                        <div class=\"col-12 col-md-12\">
                             <label for="agency_id" class="form-label">Attribuer à l'Agence</label>
                             <select class="form-select" id="agency_id" name="agency_id" required>
                                 <option value="" disabled selected>Choisir une agence...</option>

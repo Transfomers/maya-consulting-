@@ -31,13 +31,13 @@ main {
 
 /* Card Styles */
 .card {
-    border: none;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    transition: transform 0.2s;
+    border: 1px solid #eaecf0;
+    box-shadow: 0 2px 8px rgba(16, 24, 40, 0.05);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .card:hover {
-    transform: translateY(-5px);
+    transform: none;
 }
 
 /* Button Styles */
