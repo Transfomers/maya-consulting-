@@ -88,13 +88,26 @@
       "seats": "5 places",
       "status": "Disponible",
       "plate": "CE-789-HT",
-      "img": "/images/cars/flotte/pickup-toyota.webp",
-      "image": "/images/cars/flotte/pickup-toyota.webp",
+      "img": "/images/cars/flotte/pickup-toyota-front.webp",
+      "image": "/images/cars/flotte/pickup-toyota-front.webp",
       "photos": [
+        "/images/cars/flotte/pickup-toyota-front.webp",
+        "/images/cars/flotte/pickup-toyota-side.webp",
+        "/images/cars/flotte/pickup-toyota-rear.webp",
+        "/images/cars/flotte/pickup-toyota-dashboard.webp",
+        "/images/cars/flotte/pickup-toyota-interior.webp",
         "/images/cars/flotte/pickup-toyota.webp"
       ],
       "isPromo": false,
-      "description": "Pickup Toyota — 70 000 FCFA / jour."
+      "description": "Pickup Toyota — 70 000 FCFA / jour.",
+      "photoLabels": [
+        "Vue 3/4 Avant",
+        "Profil Latéral 4x4",
+        "Vue 3/4 Arrière & Benne",
+        "Poste de conduite",
+        "Banquette Arrière",
+        "Vue Catalogue Officiel"
+      ]
     },
     {
       "id": "bus-5",
