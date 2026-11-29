@@ -21,23 +21,32 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
     <style>
-        body { background: #f1f5f9; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 1.5rem 1rem; }
-        .doc-sheet { max-width: 880px; margin: 0 auto; background: #fff; border-radius: 1rem; border: 1px solid #e2e8f0; box-shadow: 0 10px 30px rgba(15,23,42,.08); padding: 2.25rem; }
-        .doc-header { border-bottom: 3px solid #D62828; padding-bottom: 1.15rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-        .brand-mark { width: 50px; height: 50px; border-radius: .85rem; background: #D62828; color: #fff; font-weight: 900; font-size: 1.3rem; display: flex; align-items: center; justify-content: center; }
-        .doc-title { font-size: 1.2rem; font-weight: 900; color: #D62828; text-transform: uppercase; letter-spacing: .02em; }
-        .doc-box { border: 1px solid #e2e8f0; border-radius: .75rem; padding: .95rem 1.1rem; background: #f8fafc; height: 100%; }
-        .doc-box h6 { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #D62828; font-weight: 800; margin-bottom: .55rem; }
-        .doc-kv { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; padding: .26rem 0; border-bottom: 1px dashed #e2e8f0; }
+        body { background: #f1f5f9; color: #6E2323; font-family: "Courier New", Courier, monospace; padding: 1.5rem 1rem; }
+        .doc-sheet { max-width: 860px; margin: 0 auto; background: #fff; border-radius: 0.75rem; border: 1px solid #e2e8f0; box-shadow: 0 10px 30px rgba(15,23,42,.08); overflow: hidden; }
+        .doc-body-pad { padding: 2.5rem 2.75rem 2rem; }
+        .doc-header { padding-bottom: 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+        .doc-title-serif { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 2.3rem; line-height: 1.1; color: #E20713; margin-bottom: 0.65rem; }
+        .doc-meta-mono { font-family: "Courier New", Courier, monospace; font-size: 0.85rem; color: #7A2E2E; line-height: 1.55; }
+        .brand-logo-img { width: 78px; height: 78px; object-fit: contain; display: block; }
+        .doc-box { border: 1px solid #B43A3A; border-radius: 0; padding: .95rem 1.1rem; background: #ffffff; height: 100%; }
+        .doc-box h6 { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 1rem; color: #9B1B1B; font-weight: 700; margin-bottom: .6rem; }
+        .doc-kv { display: flex; justify-content: space-between; gap: .5rem; font-size: .82rem; padding: .28rem 0; border-bottom: 1px solid rgba(180, 58, 58, 0.25); }
         .doc-kv:last-child { border-bottom: none; }
-        .doc-kv span:first-child { color: #64748b; }
-        .doc-kv span:last-child { font-weight: 700; text-align: right; }
-        .sig-box { border: 1px dashed #94a3b8; border-radius: .75rem; min-height: 86px; padding: .65rem; font-size: .76rem; color: #64748b; display: flex; flex-direction: column; justify-content: space-between; }
-        .no-print-bar { max-width: 880px; margin: 0 auto 1rem auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+        .doc-kv span:first-child { color: #9B1B1B; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+        .doc-kv span:last-child { font-weight: 700; color: #6E2323; text-align: right; }
+        .doc-sheet table.table-bordered { border-color: #B43A3A !important; }
+        .doc-sheet table.table-bordered th,
+        .doc-sheet table.table-bordered td { border-color: #B43A3A !important; color: #6E2323; }
+        .doc-sheet table.table-bordered thead th { background: #ffffff !important; font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #9B1B1B !important; font-weight: 700; }
+        .sig-box { border: 1px solid #B43A3A; border-radius: 0; min-height: 86px; padding: .65rem; font-size: .76rem; color: #7A2E2E; display: flex; flex-direction: column; justify-content: space-between; }
+        .doc-red-footer { background: #E20713; color: #ffffff; padding: 1.15rem 2.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 0.98rem; }
+        .no-print-bar { max-width: 860px; margin: 0 auto 1rem auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         @media print {
-            body { background: #fff; padding: 0; }
+            body { background: #fff; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .no-print-bar { display: none !important; }
-            .doc-sheet { box-shadow: none; border: none; border-radius: 0; padding: .4rem; max-width: 100%; }
+            .doc-sheet { box-shadow: none; border: none; border-radius: 0; max-width: 100%; }
+            .doc-body-pad { padding: 1.2rem 1.4rem; }
+            .doc-red-footer { background: #E20713 !important; color: #ffffff !important; }
         }
     </style>
 </head>
@@ -53,27 +62,27 @@
                 <option value="{{ url_for('missions.mission_document', id=trip.id, doc_type=dk) }}" {% if doc_type == dk %}selected{% endif %}>{{ dt }}</option>
                 {% endfor %}
             </select>
-            <button onclick="window.print()" class="btn btn-danger btn-sm fw-bold rounded-3 px-3">
+            <button onclick="window.print()" class="btn btn-danger btn-sm fw-bold rounded-3 px-3" style="background:#E20713; border-color:#E20713;">
                 <i class="fas fa-print me-1"></i> Imprimer / PDF
             </button>
         </div>
     </div>
 
     <div class="doc-sheet">
-        <!-- LETTERHEAD -->
+      <div class="doc-body-pad">
+        <!-- LETTERHEAD (Official 3M Red-Accented Design) -->
         <div class="doc-header">
-            <div class="d-flex align-items-center gap-3">
-                <div class="brand-mark">3M</div>
-                <div>
-                    <div class="fs-5 lh-1 text-dark" style="font-weight: 900;">3M SERVICES VIP</div>
-                    <div class="small text-muted">Flotte Véhicules de Prestige, Chauffeurs VIP & Résidences</div>
-                    <div class="small text-muted">Yaoundé, Cameroun • Omnisports / Tsinga Face FECAFOOT</div>
+            <div>
+                <div class="doc-title-serif">{{ doc_titles.get(doc_type, 'Facture').title() }}</div>
+                <div class="doc-meta-mono">
+                    <div>{{ now.strftime('%d/%m/%y') }}</div>
+                    <div>Réf n°{{ trip.mission_ref or ('3M-MIS-' ~ trip.id) }}</div>
+                    <div class="mt-2" style="font-family: Georgia, serif; font-style: italic; font-size: 1rem; color: #9B1B1B; font-weight: 700;">3M SERVICES SARL</div>
+                    <div>Tsinga Face FECAFOOT, Yaoundé — Cameroun</div>
                 </div>
             </div>
-            <div class="text-md-end">
-                <div class="doc-title">{{ doc_titles.get(doc_type, 'DOCUMENT OFFICIEL 3M') }}</div>
-                <div class="fw-bold text-dark">Réf Mission : {{ trip.mission_ref or ('3M-MIS-' ~ trip.id) }}</div>
-                <div class="small text-muted">Émis le {{ now.strftime('%d/%m/%Y à %H:%M') }}</div>
+            <div>
+                <img src="{{ url_for('static', filename='logorv.png') }}" alt="3M SERVICES" class="brand-logo-img">
             </div>
         </div>
 
@@ -266,9 +275,15 @@
             <div class="col-4"><div class="sig-box"><strong>Client VIP</strong><span>Bon pour accord</span></div></div>
         </div>
 
-        <div class="text-center text-muted mt-4 pt-3 border-top" style="font-size: .73rem;">
-            <strong>3M SERVICES SARL</strong> • Flotte VIP, Conciergerie & Résidences • Yaoundé, Cameroun • Document généré par 3M Fleet Mission Management System.
+        <div class="text-center mt-4 pt-3" style="font-size: .78rem; color: #9B1B1B; font-weight: 700; border-top: 1px solid #B43A3A;">
+            PAIEMENT À L'ORDRE DE 3M SERVICES SARL • YAOUNDÉ, CAMEROUN
         </div>
+      </div>
+      <div class="doc-red-footer">
+          <span>+237 698 66 87 61</span>
+          <span>contact@3mservice.shop</span>
+          <span>www.3mservice.shop</span>
+      </div>
     </div>
 </body>
 </html>

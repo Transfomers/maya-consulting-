@@ -51,101 +51,86 @@ def generate_ticket_qr(booking):
     return img_str, buffered.getvalue()
 
 def generate_pdf_ticket(booking):
-    """Generates a professional PDF ticket for the booking using ReportLab"""
+    """Generates a professional branded PDF ticket/receipt matching the official 3M SERVICES design."""
+    from app.utils.pdf_branding import BRAND_BORDER, BRAND_CRIMSON, BRAND_TEXT, make_platypus_page_decorator
     buffer = io.BytesIO()
-    
-    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=40, leftMargin=40, topMargin=40, bottomMargin=40)
+
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=46, leftMargin=46, topMargin=135, bottomMargin=68)
     styles = getSampleStyleSheet()
-    
-    # Custom Styles
-    title_style = ParagraphStyle(
-        'CustomTitle', parent=styles['Heading1'], fontSize=24, textColor=colors.HexColor('#C92A2A'), spaceAfter=20, alignment=1
-    )
-    normal_style = styles['Normal']
-    bold_style = ParagraphStyle('BoldText', parent=styles['Normal'], fontName='Helvetica-Bold')
-    
+
+    normal_style = ParagraphStyle('BrandedNormal', parent=styles['Normal'], fontName='Courier', fontSize=8.8, leading=13, textColor=BRAND_TEXT)
+
     elements = []
-    
-    # Header: Logo & Title
-    logo_path = os.path.join(current_app.root_path, 'static', 'logorv.png')
-    if os.path.exists(logo_path):
-        img = Image(logo_path, width=2.5*inch, height=0.8*inch, kind='proportional')
-        img.hAlign = 'CENTER'
-        elements.append(img)
-        elements.append(Spacer(1, 10))
-    
-    elements.append(Paragraph("Contrat de Location VIP & Facture Proforma", title_style))
-    elements.append(Spacer(1, 10))
-    
+
     # Generate QR Code
     b64_str, qr_bytes = generate_ticket_qr(booking)
-    qr_img = Image(io.BytesIO(qr_bytes), width=1.5*inch, height=1.5*inch)
+    qr_img = Image(io.BytesIO(qr_bytes), width=1.4*inch, height=1.4*inch)
     qr_img.hAlign = 'RIGHT'
-    
+
     # Information Table Data
-    vehicle_info = str(booking.trip.bus.name or booking.trip.bus.model or booking.trip.bus.license_plate) if booking.trip and booking.trip.bus else 'SUV VIP 4x4'
-    if booking.trip and booking.trip.bus and booking.trip.bus.license_plate:
-        vehicle_info += f" ({booking.trip.bus.license_plate})"
+    bus = booking.trip.bus if booking.trip else None
+    vehicle_info = f"{getattr(bus, 'brand', '') or ''} {getattr(bus, 'model', '') or getattr(bus, 'bus_number', '')}".strip() if bus else 'SUV VIP 4x4'
+    plate = getattr(bus, 'bus_number', None) or getattr(bus, 'license_plate', None)
+    if plate and plate not in vehicle_info:
+        vehicle_info += f" ({plate})"
 
     data = [
-        ['RÉFÉRENCE DU CONTRAT:', str(booking.booking_code or booking.id or '')],
-        ['NOM DU CLIENT VIP:', str(booking.passenger_name or booking.user.real_name or booking.user.username or 'Non spécifié')],
-        ['TÉLÉPHONE CLIENT VIP:', str(booking.user.phone or "Non spécifié")],
-        ['MISSION / ITINÉRAIRE:', f"{booking.trip.route.origin if booking.trip and booking.trip.route else ''} ➔ {booking.trip.route.destination if booking.trip and booking.trip.route else ''}"],
-        ['DATE DE MISE À DISPOSITION:', booking.trip.departure_time.strftime('%d/%m/%Y') if booking.trip else ''],
-        ['HEURE DE PRISE EN CHARGE:', booking.trip.departure_time.strftime('%H:%M') if booking.trip else ''],
-        ['POSTE / RÉFÉRENCE:', str(booking.seat_number or '1')],
-        ['VÉHICULE VIP ASSIGNÉ:', vehicle_info],
-        ['STATUT DU PAIEMENT:', 'PAYÉ' if booking.payment_status == 'paid' else str(booking.payment_status or '').upper()],
-        ['MONTANT TOTAL:', f"{int(booking.price_paid or 0)} FCFA"]
+        ['Référence du contrat', str(booking.booking_code or booking.id or '')],
+        ['Client VIP', str(booking.passenger_name or (booking.user.real_name if booking.user else '') or (booking.user.username if booking.user else '') or 'Non spécifié')],
+        ['Téléphone Client', str((booking.user.phone if booking.user else None) or "Non spécifié")],
+        ['Mission / Itinéraire', f"{booking.trip.route.origin if booking.trip and booking.trip.route else ''} -> {booking.trip.route.destination if booking.trip and booking.trip.route else ''}"],
+        ['Départ', booking.trip.departure_time.strftime('%d/%m/%Y à %H:%M') if booking.trip and booking.trip.departure_time else '—'],
+        ['Restitution', booking.trip.arrival_time.strftime('%d/%m/%Y à %H:%M') if booking.trip and booking.trip.arrival_time else '—'],
+        ['Véhicule VIP', vehicle_info],
+        ['Statut Paiement', 'PAYÉ' if booking.payment_status == 'paid' else str(booking.payment_status or '').upper()],
+        ['TOTAL', f"{int(booking.price_paid or 0):,} FCFA".replace(',', ' ')]
     ]
-    
-    # Create Table
-    t = Table(data, colWidths=[200, 250])
+
+    # Crisp red-bordered table matching reference design
+    t = Table(data, colWidths=[145, 235])
     t.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8f9fa')),
-        ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#6c757d')),
-        ('TEXTCOLOR', (1, 0), (1, -1), colors.black),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 11),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('LINEBELOW', (0, 0), (-1, -2), 0.5, colors.lightgrey),
+        ('TEXTCOLOR', (0, 0), (0, -1), BRAND_CRIMSON),
+        ('TEXTCOLOR', (1, 0), (1, -2), BRAND_TEXT),
+        ('TEXTCOLOR', (1, -1), (1, -1), BRAND_CRIMSON),
+        ('FONTNAME', (0, 0), (0, -1), 'Times-Italic'),
+        ('FONTNAME', (1, 0), (1, -2), 'Courier'),
+        ('FONTNAME', (1, -1), (1, -1), 'Courier-Bold'),
+        ('FONTSIZE', (0, 0), (0, -1), 10),
+        ('FONTSIZE', (1, 0), (1, -1), 9.2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 0.7, BRAND_BORDER),
     ]))
-    
-    # Add Table and QR Code side by side (using an outer table)
-    outer_data = [
-        [t, qr_img]
-    ]
-    outer_table = Table(outer_data, colWidths=[400, 120])
+
+    outer_table = Table([[t, qr_img]], colWidths=[385, 118])
     outer_table.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('ALIGN', (1,0), (1,0), 'RIGHT')
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
     ]))
-    
+
     elements.append(outer_table)
-    elements.append(Spacer(1, 30))
-    
-    # Footer info
+    elements.append(Spacer(1, 22))
+
     terms_text = (
-        "<b>Conditions de location & conciergerie VIP :</b><br/>"
+        "<b>Conditions de location &amp; conciergerie VIP :</b><br/>"
         "1. Présentation d'une pièce d'identité valide ou passeport requise lors de la remise des clés.<br/>"
-        "2. Véhicule VIP avec chauffeur exécutif bilingue ou formule autonomie avec caution.<br/>"
-        "3. Assurance tous risques et assistance routière 24h/24 incluses.<br/>"
-        "4. Le QR Code certifie l'authenticité du contrat de mise à disposition."
+        "2. Assurance tous risques et assistance routière 24h/24 incluses.<br/>"
+        "3. Le QR Code certifie l'authenticité du contrat officiel 3M SERVICES SARL."
     )
     elements.append(Paragraph(terms_text, normal_style))
-    
-    elements.append(Spacer(1, 40))
-    elements.append(Paragraph("<b>3M SERVICES SARL :</b> Yaoundé Omnisports, Face Pharmacie Le Bon Berger | +237 691 78 64 47 / +237 698 66 87 61 | contact@3mservice.shop", ParagraphStyle('CenterBold', parent=normal_style, alignment=1)))
-    
-    # Build PDF
-    doc.build(elements)
-    
+
+    on_first, on_later = make_platypus_page_decorator(
+        title="Facture & Reçu",
+        doc_ref=f"Réf  n°{booking.booking_code or booking.id}",
+        date_str=datetime.utcnow().strftime('%d/%m/%y'),
+    )
+    doc.build(elements, onFirstPage=on_first, onLaterPages=on_later)
+
     pdf_bytes = buffer.getvalue()
     buffer.close()
-    
+
     return pdf_bytes, b64_str
 
 

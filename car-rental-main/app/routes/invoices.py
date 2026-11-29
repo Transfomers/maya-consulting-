@@ -675,159 +675,176 @@ def _invoice_pdf_token(inv):
 def _build_invoice_pdf(inv):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.utils import ImageReader
     from reportlab.pdfgen import canvas
+    from app.utils.pdf_branding import (
+        BRAND_RED, BRAND_CRIMSON, BRAND_TEXT, BRAND_BORDER,
+        COMPANY_NAME, COMPANY_ADDRESS, FOOTER_HEIGHT,
+        draw_branded_header, draw_red_footer,
+    )
 
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
+    margin_x = 46
 
-    # Header band
-    c.setFillColor(colors.HexColor('#101828'))
-    c.rect(0, h - 88, w, 88, fill=1, stroke=0)
-    c.setFillColor(colors.HexColor('#D62828'))
-    c.rect(0, h - 92, w, 4, fill=1, stroke=0)
+    issue_str = inv.issue_date.strftime('%d/%m/%y') if inv.issue_date else datetime.utcnow().strftime('%d/%m/%y')
+    draw_branded_header(
+        c, w, h,
+        title="Facture",
+        date_str=issue_str,
+        doc_ref=f"Facture  n°{inv.reference}",
+    )
+    draw_red_footer(c, w)
 
-    logo_path = os.path.join(current_app.static_folder, 'logorv.png')
-    text_x = 40
-    if os.path.exists(logo_path):
-        try:
-            c.drawImage(ImageReader(logo_path), 40, h - 72, width=48, height=48, mask='auto', preserveAspectRatio=True)
-            text_x = 98
-        except Exception:
-            pass
+    # Two-column Party Block (Emitter Left / Client Right)
+    y_party = h - 166
+    c.setFillColor(BRAND_CRIMSON)
+    c.setFont('Times-Italic', 12.5)
+    c.drawString(margin_x, y_party, COMPANY_NAME)
+    c.drawString(w * 0.58, y_party, "À l'attention de")
 
-    c.setFillColor(colors.white)
-    c.setFont('Helvetica-Bold', 16)
-    c.drawString(text_x, h - 42, '3M SERVICES')
-    c.setFont('Helvetica', 9)
-    c.setFillColor(colors.HexColor('#cbd5e1'))
-    c.drawString(text_x, h - 57, 'Location de véhicules VIP · Conciergerie · Résidences meublées')
-    c.drawString(text_x, h - 70, 'Yaoundé — Omnisports & Tsinga (Face FECAFOOT) · +237 691 78 64 47')
-
-    c.setFillColor(colors.white)
-    c.setFont('Helvetica-Bold', 18)
-    c.drawRightString(w - 40, h - 42, 'FACTURE')
-    c.setFont('Helvetica-Bold', 11)
-    c.drawRightString(w - 40, h - 58, inv.reference)
-    c.setFont('Helvetica', 9)
-    c.drawRightString(w - 40, h - 72, STATUS_LABELS.get(inv.status, (inv.status, ''))[0].upper())
-
-    # Bill To / Ship To / Dates
-    y = h - 125
-    c.setFillColor(colors.HexColor('#667085'))
-    c.setFont('Helvetica-Bold', 8)
-    c.drawString(40, y, 'FACTURER À')
-    c.drawString(240, y, 'LIEU DE PRESTATION / LIVRAISON')
-    c.drawString(430, y, 'DÉTAILS')
-
-    y -= 15
-    c.setFillColor(colors.HexColor('#101828'))
-    c.setFont('Helvetica-Bold', 10)
-    c.drawString(40, y, (inv.bill_to or '')[:38])
-    c.drawString(240, y, (inv.ship_to or '')[:34])
-    c.setFont('Helvetica', 9)
-    c.drawString(430, y, f"Émise le : {inv.issue_date.strftime('%d/%m/%Y') if inv.issue_date else '—'}")
-    y -= 14
-    c.drawString(430, y, f"Échéance : {inv.due_date.strftime('%d/%m/%Y') if inv.due_date else '—'}")
-    y -= 14
-    c.drawString(430, y, f"Paiement : {PAYMENT_METHODS.get(inv.payment_method, inv.payment_method)}")
+    c.setFillColor(BRAND_TEXT)
+    c.setFont('Courier', 8.8)
+    c.drawString(margin_x, y_party - 16, COMPANY_ADDRESS)
+    c.drawString(margin_x, y_party - 29, "Yaoundé — Cameroun")
     if inv.project_label:
-        c.setFont('Helvetica', 9)
-        c.setFillColor(colors.HexColor('#475467'))
-        c.drawString(40, y, f"Prestation : {inv.project_label[:65]}")
+        c.drawString(margin_x, y_party - 43, f"Objet : {inv.project_label[:38]}")
 
-    # Description plain text
+    client_lines = [line for line in [
+        (inv.bill_to or 'Client VIP')[:38],
+        (inv.ship_to or '')[:38],
+        f"Échéance : {inv.due_date.strftime('%d/%m/%Y')}" if inv.due_date else '',
+        f"Statut : {STATUS_LABELS.get(inv.status, (inv.status, ''))[0]}",
+    ] if line]
+    cy = y_party - 16
+    for ln in client_lines:
+        c.drawString(w * 0.58, cy, ln)
+        cy -= 13
+
+    # Optional short plain-text description
     plain_desc = re.sub(r'<[^>]+>', ' ', inv.description or '').strip()
     plain_desc = re.sub(r'\s+', ' ', plain_desc)
+    table_top = min(y_party - 62, cy - 12)
     if plain_desc:
-        y -= 24
-        c.setFillColor(colors.HexColor('#344054'))
-        c.setFont('Helvetica', 9)
-        c.drawString(40, y, plain_desc[:110])
+        c.setFillColor(BRAND_TEXT)
+        c.setFont('Courier', 8.5)
+        c.drawString(margin_x, table_top, plain_desc[:98])
+        table_top -= 18
 
-    # Line items table header
-    y -= 28
-    c.setFillColor(colors.HexColor('#f2f4f7'))
-    c.rect(40, y - 6, w - 80, 22, fill=1, stroke=0)
-    c.setFillColor(colors.HexColor('#344054'))
-    c.setFont('Helvetica-Bold', 9)
-    c.drawString(48, y, 'Désignation')
-    c.drawRightString(330, y, 'Qté')
-    c.drawRightString(415, y, 'Prix unit.')
-    c.drawRightString(468, y, 'Rem.')
-    c.drawRightString(w - 48, y, 'Montant')
+    # Crisp Red-Bordered Table (Description | Prix | Quantité | Total)
+    col_x = [margin_x, margin_x + 245, margin_x + 335, margin_x + 410, w - margin_x]
+    header_h = 30
+    row_h = 30
 
-    y -= 22
-    c.setFont('Helvetica', 9)
-    for item in inv.items:
-        if y < 140:
+    def _draw_table_header(y_top):
+        c.setStrokeColor(BRAND_BORDER)
+        c.setLineWidth(0.75)
+        c.rect(col_x[0], y_top - header_h, col_x[-1] - col_x[0], header_h, fill=0, stroke=1)
+        for vx in col_x[1:-1]:
+            c.line(vx, y_top, vx, y_top - header_h)
+        c.setFillColor(BRAND_CRIMSON)
+        c.setFont('Times-Italic', 11)
+        y_mid = y_top - header_h + 10
+        c.drawCentredString((col_x[0] + col_x[1]) / 2.0, y_mid, 'Description')
+        c.drawCentredString((col_x[1] + col_x[2]) / 2.0, y_mid, 'Prix')
+        c.drawCentredString((col_x[2] + col_x[3]) / 2.0, y_mid, 'Quantité')
+        c.drawCentredString((col_x[3] + col_x[4]) / 2.0, y_mid, 'Total')
+        return y_top - header_h
+
+    y = _draw_table_header(table_top)
+
+    items_list = list(inv.items)
+    if not items_list:
+        # Fallback single row if invoice has no explicit line items
+        items_list = [type('FallbackItem', (), {
+            'item_name': inv.project_label or 'Prestation 3M SERVICES',
+            'unit_price': inv.total_amount or 0,
+            'quantity': 1,
+            'amount': inv.total_amount or 0,
+        })()]
+
+    for item in items_list:
+        if y - row_h < FOOTER_HEIGHT + 125:
             c.showPage()
-            y = h - 60
-        c.setFillColor(colors.HexColor('#101828'))
-        c.drawString(48, y, (item.item_name or '')[:48])
-        qty_str = f"{int(item.quantity)}" if item.quantity == int(item.quantity) else f"{item.quantity:.2f}"
-        c.drawRightString(330, y, qty_str)
-        c.drawRightString(415, y, _format_money(item.unit_price, inv.currency))
-        c.drawRightString(468, y, f"{item.discount_percent or 0:.0f}%")
-        c.setFont('Helvetica-Bold', 9)
-        c.drawRightString(w - 48, y, _format_money(item.amount, inv.currency))
-        c.setFont('Helvetica', 9)
-        c.setStrokeColor(colors.HexColor('#eaecf0'))
-        c.line(40, y - 6, w - 40, y - 6)
-        y -= 20
+            draw_red_footer(c, w)
+            y = _draw_table_header(h - 50)
 
-    # Totals block
-    y -= 14
-    summary_rows = [('Sous-total', _format_money(inv.subtotal, inv.currency))]
+        c.setStrokeColor(BRAND_BORDER)
+        c.setLineWidth(0.7)
+        c.rect(col_x[0], y - row_h, col_x[-1] - col_x[0], row_h, fill=0, stroke=1)
+        for vx in col_x[1:-1]:
+            c.line(vx, y, vx, y - row_h)
+
+        y_txt = y - row_h + 11
+        c.setFillColor(BRAND_TEXT)
+        c.setFont('Courier', 9.2)
+        c.drawString(col_x[0] + 10, y_txt, (item.item_name or '')[:38])
+        c.drawCentredString((col_x[1] + col_x[2]) / 2.0, y_txt, _format_money(item.unit_price, inv.currency))
+        q = item.quantity or 1
+        qty_str = f"{int(q):02d}" if q == int(q) else f"{q:.2f}"
+        c.drawCentredString((col_x[2] + col_x[3]) / 2.0, y_txt, qty_str)
+        c.setFillColor(BRAND_CRIMSON)
+        c.setFont('Courier-Bold', 9.5)
+        c.drawCentredString((col_x[3] + col_x[4]) / 2.0, y_txt, _format_money(item.amount, inv.currency))
+        y -= row_h
+
+    # Totals Block (right-aligned, matching reference design)
+    y -= 24
+    if y < FOOTER_HEIGHT + 120:
+        c.showPage()
+        draw_red_footer(c, w)
+        y = h - 70
+
+    summary_rows = [('Sous total :', _format_money(inv.subtotal, inv.currency))]
     if inv.discount_percent:
-        summary_rows.append((f"Remise ({inv.discount_percent:g}%)", f"-{_format_money(inv.discount_amount, inv.currency)}"))
+        summary_rows.append((f"Remise ({inv.discount_percent:g}%) :", f"-{_format_money(inv.discount_amount, inv.currency)}"))
     if inv.extra_discount_percent:
-        summary_rows.append((f"Remise suppl. ({inv.extra_discount_percent:g}%)", f"-{_format_money(inv.extra_discount_amount, inv.currency)}"))
+        summary_rows.append((f"Remise suppl. ({inv.extra_discount_percent:g}%) :", f"-{_format_money(inv.extra_discount_amount, inv.currency)}"))
     if inv.tax_percent:
-        summary_rows.append((f"TVA ({inv.tax_percent:g}%)", _format_money(inv.tax_amount, inv.currency)))
+        summary_rows.append((f"TVA ({inv.tax_percent:g}%) :", _format_money(inv.tax_amount, inv.currency)))
 
+    c.setFillColor(BRAND_TEXT)
+    c.setFont('Courier', 10.5)
     for lbl, val in summary_rows:
-        c.setFillColor(colors.HexColor('#475467'))
-        c.setFont('Helvetica', 9)
-        c.drawString(350, y, lbl)
-        c.drawRightString(w - 48, y, val)
-        y -= 16
+        c.drawRightString(col_x[3] + 2, y, lbl)
+        c.drawRightString(col_x[4] - 8, y, val)
+        y -= 18
 
-    c.setFillColor(colors.HexColor('#f9fafb'))
-    c.rect(340, y - 8, w - 380, 24, fill=1, stroke=0)
-    c.setFillColor(colors.HexColor('#101828'))
-    c.setFont('Helvetica-Bold', 11)
-    c.drawString(350, y, 'TOTAL')
-    c.setFillColor(colors.HexColor('#D62828'))
-    c.drawRightString(w - 48, y, _format_money(inv.total_amount, inv.currency))
+    # Thin horizontal red divider spanning full width
+    c.setStrokeColor(BRAND_BORDER)
+    c.setLineWidth(0.9)
+    c.line(margin_x, y + 4, w - margin_x, y + 4)
 
-    y -= 20
-    c.setFillColor(colors.HexColor('#027a48'))
-    c.setFont('Helvetica', 9)
-    c.drawString(350, y, 'Déjà réglé')
-    c.drawRightString(w - 48, y, _format_money(inv.amount_paid, inv.currency))
     y -= 14
-    c.setFillColor(colors.HexColor('#101828'))
-    c.setFont('Helvetica-Bold', 9)
-    c.drawString(350, y, 'Reste à payer')
-    c.drawRightString(w - 48, y, _format_money(inv.balance, inv.currency))
+    c.setFillColor(BRAND_CRIMSON)
+    c.setFont('Courier-Bold', 11.5)
+    c.drawRightString(col_x[3] + 2, y, 'TOTAL :')
+    c.drawRightString(col_x[4] - 8, y, _format_money(inv.total_amount, inv.currency))
 
-    # Notes & Terms
-    y -= 32
-    if inv.notes and y > 90:
-        c.setFillColor(colors.HexColor('#344054'))
-        c.setFont('Helvetica-Bold', 9)
-        c.drawString(40, y, 'Notes :')
-        c.setFont('Helvetica', 8.5)
-        c.drawString(40, y - 13, (inv.notes or '')[:115])
-        y -= 30
-    if inv.terms and y > 60:
-        c.setFillColor(colors.HexColor('#667085'))
-        c.setFont('Helvetica-Bold', 8.5)
-        c.drawString(40, y, 'Conditions générales :')
-        c.setFont('Helvetica', 8)
-        c.drawString(40, y - 12, (inv.terms or '')[:125])
+    if inv.amount_paid and inv.balance > 0:
+        y -= 18
+        c.setFillColor(BRAND_TEXT)
+        c.setFont('Courier', 9)
+        c.drawRightString(col_x[3] + 2, y, 'Déjà réglé :')
+        c.drawRightString(col_x[4] - 8, y, _format_money(inv.amount_paid, inv.currency))
+        y -= 14
+        c.setFillColor(BRAND_CRIMSON)
+        c.setFont('Courier-Bold', 9.5)
+        c.drawRightString(col_x[3] + 2, y, 'Reste à payer :')
+        c.drawRightString(col_x[4] - 8, y, _format_money(inv.balance, inv.currency))
+
+    # Centered Payment Instructions (exact reference style)
+    y -= 34
+    if y > FOOTER_HEIGHT + 30:
+        c.setFillColor(BRAND_CRIMSON)
+        c.setFont('Courier-Bold', 8.8)
+        pay_label = PAYMENT_METHODS.get(inv.payment_method, inv.payment_method or 'Virement / Mobile Money').upper()
+        c.drawCentredString(w / 2.0, y, f"PAIEMENT À L'ORDRE DE {COMPANY_NAME}")
+        c.drawCentredString(w / 2.0, y - 14, f"MODE : {pay_label}  •  RÉF : {inv.reference}")
+        if inv.notes and y - 34 > FOOTER_HEIGHT + 12:
+            c.setFillColor(BRAND_TEXT)
+            c.setFont('Courier', 8)
+            c.drawCentredString(w / 2.0, y - 30, (inv.notes or '')[:95])
 
     c.save()
     buf.seek(0)

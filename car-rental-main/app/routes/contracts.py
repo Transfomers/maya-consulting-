@@ -1000,39 +1000,44 @@ def pdf(contract_id):
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from app.utils.pdf_branding import BRAND_BORDER, BRAND_CRIMSON, BRAND_TEXT, make_platypus_page_decorator
 
     c = _get_contract_or_404(contract_id)
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm,
-                            title=f'Contrat {c.reference}', author=COMPANY['name'])
+    doc = SimpleDocTemplate(
+        buf, pagesize=A4,
+        leftMargin=46, rightMargin=46, topMargin=135, bottomMargin=68,
+        title=f'Contrat {c.reference}', author=COMPANY['name']
+    )
     ss = getSampleStyleSheet()
-    red = colors.HexColor('#C92A2A')
-    h1 = ParagraphStyle('h1', parent=ss['Title'], fontSize=17, textColor=colors.HexColor('#101828'), spaceAfter=2)
-    h2 = ParagraphStyle('h2', parent=ss['Heading3'], fontSize=11, textColor=red, spaceBefore=10, spaceAfter=4)
-    body = ParagraphStyle('b', parent=ss['BodyText'], fontSize=9.5, leading=13)
-    small = ParagraphStyle('s', parent=body, fontSize=8.5, textColor=colors.HexColor('#667085'))
+    h2 = ParagraphStyle('h2', parent=ss['Heading3'], fontName='Times-Italic', fontSize=12.5, textColor=BRAND_CRIMSON, spaceBefore=12, spaceAfter=5)
+    body = ParagraphStyle('b', parent=ss['BodyText'], fontName='Courier', fontSize=9, leading=13, textColor=BRAND_TEXT)
+    small = ParagraphStyle('s', parent=body, fontSize=8.5, textColor=BRAND_TEXT)
     fmt = lambda v: f"{int(round(v or 0)):,}".replace(',', ' ') + ' FCFA'  # noqa: E731
     esc = lambda s: (s or '—').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\n', '<br/>')  # noqa: E731
 
-    def grid(rows, widths=(45 * mm, 129 * mm)):
+    def grid(rows, widths=(48 * mm, 129 * mm)):
         t = Table(rows, colWidths=list(widths))
         t.setStyle(TableStyle([
-            ('FONTSIZE', (0, 0), (-1, -1), 9), ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#667085')),
-            ('LINEBELOW', (0, 0), (-1, -1), 0.3, colors.HexColor('#EAECF0')),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 5), ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('FONTNAME', (0, 0), (0, -1), 'Times-Italic'),
+            ('FONTNAME', (1, 0), (1, -1), 'Courier'),
+            ('FONTSIZE', (0, 0), (0, -1), 10),
+            ('FONTSIZE', (1, 0), (1, -1), 9),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('TEXTCOLOR', (0, 0), (0, -1), BRAND_CRIMSON),
+            ('TEXTCOLOR', (1, 0), (1, -1), BRAND_TEXT),
+            ('GRID', (0, 0), (-1, -1), 0.7, BRAND_BORDER),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
         ]))
         return t
 
     cl = c.client
     story = [
-        Paragraph(f"<b>{COMPANY['name']}</b>", ParagraphStyle('brand', parent=body, fontSize=13, textColor=red)),
-        Paragraph(f"{COMPANY['address']} · {COMPANY['phone']} · {COMPANY['email']}", small),
-        Spacer(1, 8),
-        Paragraph(TYPE_LABELS.get(c.contract_type, 'Contrat').upper(), h1),
-        Paragraph(f"Référence <b>{c.reference}</b> · Statut : {STATUS_LABELS[c.status][0]}"
-                  + (f" · Renouvelle {c.previous_contract.reference}" if c.previous_contract else ''), small),
-        Paragraph(f"Objet : <b>{esc(c.subject)}</b>", body),
+        Paragraph(f"<b>Objet :</b> {esc(c.subject)} · Statut : {STATUS_LABELS[c.status][0]}"
+                  + (f" · Renouvelle {c.previous_contract.reference}" if c.previous_contract else ''), body),
         Paragraph('Parties', h2),
         grid([['Prestataire', Paragraph(f"{COMPANY['name']} — {COMPANY['address']}", body)],
               ['Client', Paragraph(esc(f"{cl.real_name or cl.username} · {cl.phone or ''} · {cl.email or ''}" if cl else ''), body)]]),
@@ -1055,13 +1060,27 @@ def pdf(contract_id):
         ['Modalités de paiement', Paragraph(esc(c.payment_terms), body)],
     ])]
     story += [Paragraph('Conditions générales', h2), Paragraph(esc(c.terms or DEFAULT_TERMS), body)]
-    story += [Spacer(1, 22), Table(
+    story += [Spacer(1, 18), Table(
         [['Pour 3M SERVICES', 'Le client (lu et approuvé)'], ['\n\n\nSignature et cachet', '\n\n\nSignature']],
-        colWidths=[87 * mm, 87 * mm],
-        style=TableStyle([('FONTSIZE', (0, 0), (-1, -1), 9), ('TEXTCOLOR', (0, 1), (-1, 1), colors.HexColor('#98A2B3')),
-                          ('BOX', (0, 1), (0, 1), 0.4, colors.HexColor('#D0D5DD')), ('BOX', (1, 1), (1, 1), 0.4, colors.HexColor('#D0D5DD'))]))]
+        colWidths=[88 * mm, 88 * mm],
+        style=TableStyle([
+            ('FONTNAME', (0, 0), (-1, 0), 'Times-Italic'),
+            ('FONTSIZE', (0, 0), (-1, 0), 10),
+            ('TEXTCOLOR', (0, 0), (-1, 0), BRAND_CRIMSON),
+            ('FONTNAME', (0, 1), (-1, 1), 'Courier'),
+            ('FONTSIZE', (0, 1), (-1, 1), 8.5),
+            ('TEXTCOLOR', (0, 1), (-1, 1), BRAND_TEXT),
+            ('BOX', (0, 1), (0, 1), 0.7, BRAND_BORDER),
+            ('BOX', (1, 1), (1, 1), 0.7, BRAND_BORDER),
+        ]))]
     story += [Spacer(1, 10), Paragraph(f"Fait à Yaoundé, le {datetime.utcnow():%d/%m/%Y}.", small)]
-    doc.build(story)
+
+    on_first, on_later = make_platypus_page_decorator(
+        title=TYPE_LABELS.get(c.contract_type, 'Contrat'),
+        doc_ref=f"Contrat  n°{c.reference}",
+        date_str=datetime.utcnow().strftime('%d/%m/%y'),
+    )
+    doc.build(story, onFirstPage=on_first, onLaterPages=on_later)
     buf.seek(0)
     log_audit('CONTRACT_PDF', 'Contract', c.id, f'PDF {c.reference} téléchargé')
     return send_file(buf, mimetype='application/pdf', as_attachment=True, download_name=f'{c.reference}.pdf')

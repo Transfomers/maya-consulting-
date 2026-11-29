@@ -45,24 +45,20 @@ def super_admin_required(f):
     return decorated_function
 
 def draw_pdf_header(p, title_text):
-    import os
-    from flask import current_app
-    logo_path = os.path.join(current_app.root_path, 'static', 'logorv.png')
-    text_x = 50
-    if os.path.exists(logo_path):
-        try:
-            p.drawImage(logo_path, 50, 745, width=40, height=40, mask='auto', preserveAspectRatio=True)
-            text_x = 100
-        except Exception:
-            db.session.rollback()
-            pass
-    font_size = 14 if len(title_text) > 30 else 16
-    p.setFont("Helvetica-Bold", font_size)
-    p.setFillColorRGB(0.79, 0.16, 0.16)
-    p.drawString(text_x, 755, title_text)
-    p.setStrokeColorRGB(0.79, 0.16, 0.16)
-    p.line(50, 735, 560, 735)
+    from app.utils.pdf_branding import BRAND_BORDER, draw_branded_header, draw_red_footer
+    page_w, page_h = p._pagesize
+    clean_title = title_text.replace("3M SERVICES — ", "").replace("3M SERVICES - ", "").strip()
+    draw_branded_header(
+        p, page_w, page_h,
+        title=clean_title,
+        date_str=datetime.utcnow().strftime('%d/%m/%y'),
+        doc_ref="3M SERVICES SARL — Document Officiel",
+    )
+    p.setStrokeColor(BRAND_BORDER)
+    p.setLineWidth(0.75)
+    p.line(46, page_h - 122, page_w - 46, page_h - 122)
     p.setStrokeColorRGB(0, 0, 0)
+    draw_red_footer(p, page_w)
 
 # === NEW: AUDITING AND NOTIFICATION UTILITIES ===
 
