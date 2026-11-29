@@ -23,13 +23,23 @@
         padding-bottom: 0.75rem;
         border-bottom: 1px solid #f2f4f7;
     }
+    .vehicle-picker-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+        gap: 0.75rem;
+        margin-top: 0.5rem;
+    }
     .vehicle-picker-card {
         cursor: pointer;
         border: 2px solid #eaecf0;
         border-radius: 1rem;
-        padding: 0.85rem;
+        padding: 0.75rem;
         background: #fafbfc;
         transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
     }
     .vehicle-picker-card:hover {
         border-color: #ffd4c9;
@@ -39,6 +49,117 @@
         border-color: #E20713 !important;
         background: #fff5f5 !important;
         box-shadow: 0 0 0 3px rgba(226, 7, 19, 0.12);
+    }
+    .vehicle-thumb-wrap {
+        width: 100%;
+        height: 86px;
+        border-radius: 0.65rem;
+        overflow: hidden;
+        background: #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0.35rem 0 0.5rem;
+    }
+    .vehicle-thumb-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .vehicle-qty-stepper {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem;
+        margin-top: 0.55rem;
+        padding-top: 0.5rem;
+        border-top: 1px dashed #e2e8f0;
+    }
+    .vehicle-qty-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid #d0d5dd;
+        background: #ffffff;
+        color: #101828;
+        font-weight: 700;
+        font-size: 0.95rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        padding: 0;
+    }
+    .vehicle-qty-btn:hover {
+        border-color: #E20713;
+        color: #E20713;
+        background: #fff5f5;
+    }
+    .vehicle-qty-btn.btn-plus {
+        background: #E20713;
+        border-color: #E20713;
+        color: #ffffff;
+    }
+    .vehicle-qty-btn.btn-plus:hover {
+        background: #be0610;
+        color: #ffffff;
+    }
+    .vehicle-qty-count {
+        font-weight: 800;
+        font-size: 0.88rem;
+        min-width: 24px;
+        text-align: center;
+        color: #101828;
+    }
+    .summary-vehicle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.4rem 0.55rem;
+        border-radius: 0.6rem;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        margin-bottom: 0.4rem;
+        font-size: 0.78rem;
+    }
+    .summary-vehicle-row .sv-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        flex-shrink: 0;
+    }
+    .summary-vehicle-row .sv-btn {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.78rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+    }
+    .summary-vehicle-row .sv-btn:hover {
+        background: #E20713;
+        border-color: #E20713;
+    }
+    @media (max-width: 575.98px) {
+        .vehicle-picker-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.55rem;
+        }
+        .vehicle-thumb-wrap {
+            height: 70px;
+        }
     }
     .badge-vip {
         background: #E20713;
@@ -162,57 +283,112 @@
                 </div>
 
                 <!-- Section 2 : Véhicule VIP (Car) & Dates (Date From, Date To) -->
-                <div class="pos-card p-4 mb-4">
-                    <div class="pos-section-title">
-                        <i class="bi bi-car-front-fill text-danger"></i>
-                        <span>2. Véhicule VIP & Dates de la Mission</span>
+                <div class="pos-card p-3 p-sm-4 mb-4">
+                    <div class="pos-section-title justify-content-between flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-car-front-fill text-danger"></i>
+                            <span>2. Véhicule VIP & Dates de la Mission</span>
+                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill" id="fleetTotalCountBadge" style="font-size: 0.72rem;">{{ buses|length }} véhicules</span>
+                        </div>
+                        <div class="d-flex align-items-center flex-wrap gap-1.5">
+                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fw-semibold" onclick="selectAllCars()" title="Ajouter tous les véhicules du système">
+                                <i class="bi bi-plus-square me-1"></i>Tout ajouter
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 fw-semibold" onclick="clearAllCars()" title="Retirer tous les véhicules sélectionnés">
+                                <i class="bi bi-dash-square me-1"></i>Tout réduire
+                            </button>
+                            <button type="button" class="btn btn-sm btn-danger rounded-pill px-2.5 py-1 fw-semibold" data-bs-toggle="modal" data-bs-target="#quickAddCarModal" style="background:#E20713; border-color:#E20713;">
+                                <i class="bi bi-plus-circle me-1"></i>Nouveau véhicule
+                            </button>
+                        </div>
                     </div>
 
                     <div class="row g-3">
-                        <!-- Car Selector -->
-                        <div class="col-md-12">
-                            <label for="bus_id" class="form-label fw-bold text-dark small d-flex justify-content-between align-items-center">
-                                <span>Sélectionner le Véhicule VIP (Car) <span class="text-danger">*</span></span>
-                                <span class="badge bg-light text-dark border fw-normal" id="selectedCarBadge">Aucun véhicule sélectionné</span>
+                        <!-- Car Selector & Multi-Vehicle Picker -->
+                        <div class="col-12">
+                            <label for="bus_id" class="form-label fw-bold text-dark small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span>Sélectionner le(s) Véhicule(s) VIP du Système <span class="text-danger">*</span></span>
+                                <span class="badge bg-light text-dark border fw-semibold" id="selectedCarBadge">Aucun véhicule sélectionné</span>
                             </label>
-                            <div class="input-group mb-2">
-                                <span class="input-group-text bg-white text-muted"><i class="bi bi-car-front"></i></span>
-                                <select class="form-select form-select-lg fw-semibold" id="bus_id" name="bus_id" required onchange="onCarSelectChange(this)">
-                                    <option value="" disabled selected>— Choisissez un véhicule de prestige dans la flotte —</option>
-                                    {% for bus in buses %}
-                                    <option value="{{ bus.id }}" 
-                                            data-brand="{{ bus.brand or 'Toyota' }}"
-                                            data-model="{{ bus.model }}"
-                                            data-plate="{{ bus.bus_number }}"
-                                            data-capacity="{{ bus.capacity }}"
-                                            data-division="{{ bus.division or 'LOCATION' }}"
-                                            data-price="{{ bus.promo_price if (bus.is_promo and bus.promo_price) else (bus.regular_price or 100000) }}">
-                                        {{ bus.brand or 'Toyota' }} {{ bus.model }} ({{ bus.bus_number }}) — 
-                                        {% if bus.is_promo and bus.promo_price %}
-                                        {{ "{:,}".format(bus.promo_price).replace(',', ' ') }} FCFA/jour [PROMO]
-                                        {% else %}
-                                        {{ "{:,}".format(bus.regular_price or 100000).replace(',', ' ') }} FCFA/jour
-                                        {% endif %}
-                                        • {{ bus.capacity }} places
-                                    </option>
-                                    {% endfor %}
-                                </select>
+
+                            <!-- Hidden JSON payload for multi-vehicle selection -->
+                            <input type="hidden" id="selected_vehicles_json" name="selected_vehicles_json" value="[]">
+
+                            <div class="row g-2 mb-2">
+                                <div class="col-12 col-md-8">
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-car-front"></i></span>
+                                        <select class="form-select fw-semibold" id="bus_id" name="bus_id" required onchange="onCarSelectChange(this)">
+                                            <option value="" disabled selected>— Choisissez un véhicule du système (ou cliquez + sur les cartes) —</option>
+                                            {% for bus in buses %}
+                                            <option value="{{ bus.id }}"
+                                                    data-brand="{{ bus.brand or 'Toyota' }}"
+                                                    data-model="{{ bus.model }}"
+                                                    data-plate="{{ bus.bus_number }}"
+                                                    data-capacity="{{ bus.capacity }}"
+                                                    data-division="{{ bus.division or 'LOCATION' }}"
+                                                    data-price="{{ bus.promo_price if (bus.is_promo and bus.promo_price) else (bus.regular_price or 100000) }}">
+                                                {{ bus.brand or 'Toyota' }} {{ bus.model }} ({{ bus.bus_number }}) —
+                                                {% if bus.is_promo and bus.promo_price %}
+                                                {{ "{:,}".format(bus.promo_price).replace(',', ' ') }} FCFA/jour [PROMO]
+                                                {% else %}
+                                                {{ "{:,}".format(bus.regular_price or 100000).replace(',', ' ') }} FCFA/jour
+                                                {% endif %}
+                                                • {{ bus.capacity }} places
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                                        <input type="text" class="form-control" id="fleetSearchInput" placeholder="Filtrer modèle / plaque..." oninput="filterFleetCards(this.value)">
+                                    </div>
+                                </div>
                             </div>
 
-                            <!-- Quick visual car cards row -->
-                            <div class="d-flex gap-2 overflow-x-auto py-2" style="scrollbar-width: thin;">
-                                {% for bus in buses[:5] %}
-                                <div class="vehicle-picker-card text-center" style="min-width: 170px; max-width: 170px;" onclick="pickCarById('{{ bus.id }}')">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="badge bg-dark-subtle text-dark border" style="font-size: 0.65rem;">{{ bus.bus_number }}</span>
-                                        {% if bus.is_promo %}
-                                        <span class="badge bg-danger text-white" style="font-size: 0.6rem;">PROMO</span>
-                                        {% endif %}
+                            <!-- ALL system vehicles responsive grid with +/- add/reduce controls -->
+                            <div class="vehicle-picker-grid" id="vehiclePickerGrid">
+                                {% for bus in buses %}
+                                {% set bus_rate = bus.promo_price if (bus.is_promo and bus.promo_price) else (bus.regular_price or 100000) %}
+                                {% set bus_img = car_images.get(bus.id, '') if car_images is defined else '' %}
+                                <div class="vehicle-picker-card text-center"
+                                     data-bus-id="{{ bus.id }}"
+                                     data-brand="{{ bus.brand or 'Toyota' }}"
+                                     data-model="{{ bus.model }}"
+                                     data-plate="{{ bus.bus_number }}"
+                                     data-price="{{ bus_rate }}"
+                                     data-search="{{ (bus.brand or '')|lower }} {{ (bus.model or '')|lower }} {{ (bus.bus_number or '')|lower }}"
+                                     onclick="toggleOrAddCar('{{ bus.id }}')">
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center gap-1">
+                                            <span class="badge bg-dark-subtle text-dark border text-truncate" style="font-size: 0.64rem; max-width: 110px;">{{ bus.bus_number }}</span>
+                                            {% if bus.is_promo %}
+                                            <span class="badge bg-danger text-white" style="font-size: 0.58rem;">PROMO</span>
+                                            {% else %}
+                                            <span class="badge bg-light text-muted border" style="font-size: 0.58rem;">{{ bus.capacity }} pl.</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="vehicle-thumb-wrap">
+                                            {% if bus_img %}
+                                            <img src="{{ bus_img }}" alt="{{ bus.brand or 'Toyota' }} {{ bus.model }}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                                            <i class="bi bi-car-front-fill fs-2 text-danger" style="display:none;"></i>
+                                            {% else %}
+                                            <i class="bi bi-car-front-fill fs-2 text-danger"></i>
+                                            {% endif %}
+                                        </div>
+                                        <div class="fw-bold text-dark text-truncate" style="font-size: 0.79rem;" title="{{ bus.brand or 'Toyota' }} {{ bus.model }}">
+                                            {{ bus.brand or 'Toyota' }} {{ bus.model }}
+                                        </div>
+                                        <div class="text-danger fw-bold mt-1" style="font-size: 0.74rem;">
+                                            {{ "{:,}".format(bus_rate).replace(',', ' ') }} F/j
+                                        </div>
                                     </div>
-                                    <i class="bi bi-car-front-fill fs-3 text-danger my-1 d-block"></i>
-                                    <div class="fw-bold text-dark text-truncate" style="font-size: 0.8rem;" title="{{ bus.model }}">{{ bus.model }}</div>
-                                    <div class="text-danger fw-bold small mt-1" style="font-size: 0.75rem;">
-                                        {{ "{:,}".format(bus.promo_price if (bus.is_promo and bus.promo_price) else (bus.regular_price or 100000)).replace(',', ' ') }} F/j
+                                    <div class="vehicle-qty-stepper" onclick="event.stopPropagation()">
+                                        <button type="button" class="vehicle-qty-btn btn-minus" onclick="adjustCarQty('{{ bus.id }}', -1)" title="Réduire">−</button>
+                                        <span class="vehicle-qty-count" id="qty-badge-{{ bus.id }}">0</span>
+                                        <button type="button" class="vehicle-qty-btn btn-plus" onclick="adjustCarQty('{{ bus.id }}', 1)" title="Ajouter">+</button>
                                     </div>
                                 </div>
                                 {% endfor %}
@@ -329,11 +505,16 @@
                         <span class="badge bg-danger text-white px-2 py-1" style="font-size: 0.68rem;">VIP POS</span>
                     </div>
 
-                    <!-- Selected Vehicle info -->
+                    <!-- Selected Vehicle(s) info -->
                     <div class="mb-3">
-                        <div class="text-white-50 small mb-1">Véhicule VIP Assigné :</div>
-                        <div class="fw-bold text-white fs-6" id="summaryVehicleName">Aucun véhicule choisi</div>
-                        <div class="text-white-50 small" id="summaryVehiclePlate">—</div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-white-50 small">Véhicule(s) VIP Assigné(s) :</span>
+                            <span class="badge bg-danger bg-opacity-75 text-white" id="summaryVehicleCount" style="font-size: 0.65rem;">0</span>
+                        </div>
+                        <div id="summaryVehicleList">
+                            <div class="fw-bold text-white fs-6" id="summaryVehicleName">Aucun véhicule choisi</div>
+                            <div class="text-white-50 small" id="summaryVehiclePlate">—</div>
+                        </div>
                     </div>
 
                     <!-- Dates & Duration -->
@@ -460,6 +641,51 @@
         </div>
     </div>
     {% endif %}
+</div>
+
+<!-- Quick Add Vehicle Modal (Section 2) -->
+<div class="modal fade" id="quickAddCarModal" tabindex="-1" aria-labelledby="quickAddCarModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 1.15rem;">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="quickAddCarModalLabel">
+                    <i class="bi bi-car-front-fill text-danger me-2"></i>Ajouter un Véhicule au Système
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="quickAddCarError" class="alert alert-danger py-2 small d-none"></div>
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-bold small">Marque <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="qa_brand" placeholder="Ex: Toyota" value="Toyota">
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-bold small">Modèle <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="qa_model" placeholder="Ex: Prado TXL VIP">
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-bold small">Immatriculation <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="qa_plate" placeholder="Ex: CE 901 AB">
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label fw-bold small">Places</label>
+                        <input type="number" class="form-control" id="qa_capacity" value="5" min="1" max="60">
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <label class="form-label fw-bold small">Tarif/j (F)</label>
+                        <input type="number" class="form-control" id="qa_price" value="80000" min="5000" step="5000">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-danger rounded-pill px-4 fw-semibold" id="btnSubmitQuickAddCar" onclick="submitQuickAddCar()" style="background:#E20713; border-color:#E20713;">
+                    <i class="bi bi-plus-circle me-1"></i>Ajouter &amp; Sélectionner
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- ============================================================================== -->
@@ -594,46 +820,288 @@ function onPaymentMethodChange(val) {
     }
 }
 
-// Car selection change handler
-function onCarSelectChange(sel) {
-    const opt = sel.options[sel.selectedIndex];
-    if (!opt || !opt.value) return;
+// Multi-vehicle selection state: { [busId]: qty }
+const selectedVehicles = {};
 
-    const brand = opt.getAttribute('data-brand') || '';
-    const model = opt.getAttribute('data-model') || '';
-    const plate = opt.getAttribute('data-plate') || '';
-    const price = parseInt(opt.getAttribute('data-price') || '100000');
+function getCarMeta(busId) {
+    const card = document.querySelector(`.vehicle-picker-card[data-bus-id="${busId}"]`);
+    if (card) {
+        return {
+            bus_id: parseInt(busId, 10),
+            brand: card.getAttribute('data-brand') || 'Toyota',
+            model: card.getAttribute('data-model') || '',
+            plate: card.getAttribute('data-plate') || '',
+            price: parseInt(card.getAttribute('data-price') || '100000', 10)
+        };
+    }
+    const sel = document.getElementById('bus_id');
+    const opt = sel ? Array.from(sel.options).find(o => String(o.value) === String(busId)) : null;
+    if (opt) {
+        return {
+            bus_id: parseInt(busId, 10),
+            brand: opt.getAttribute('data-brand') || 'Toyota',
+            model: opt.getAttribute('data-model') || '',
+            plate: opt.getAttribute('data-plate') || '',
+            price: parseInt(opt.getAttribute('data-price') || '100000', 10)
+        };
+    }
+    return null;
+}
 
-    document.getElementById('selectedCarBadge').textContent = `${brand} ${model} (${plate})`;
-    document.getElementById('summaryVehicleName').textContent = `${brand} ${model}`;
-    document.getElementById('summaryVehiclePlate').textContent = `Immat : ${plate}`;
-    document.getElementById('summaryDailyRate').textContent = `${price.toLocaleString('fr-FR')} FCFA`;
+function syncVehicleUI() {
+    const sel = document.getElementById('bus_id');
+    const hiddenInput = document.getElementById('selected_vehicles_json');
+    const badgeEl = document.getElementById('selectedCarBadge');
+    const summaryListEl = document.getElementById('summaryVehicleList');
+    const summaryCountEl = document.getElementById('summaryVehicleCount');
+    const dailyRateEl = document.getElementById('summaryDailyRate');
 
-    // Highlight card if matched
-    document.querySelectorAll('.vehicle-picker-card').forEach(card => card.classList.remove('selected'));
+    const activeEntries = [];
+    let totalUnits = 0;
+    let combinedDailyRate = 0;
+
+    // Update all cards
+    document.querySelectorAll('.vehicle-picker-card').forEach(card => {
+        const bid = String(card.getAttribute('data-bus-id'));
+        const qty = selectedVehicles[bid] || 0;
+        const qtySpan = document.getElementById(`qty-badge-${bid}`);
+        if (qtySpan) qtySpan.textContent = qty;
+        card.classList.toggle('selected', qty > 0);
+        if (qty > 0) {
+            const meta = getCarMeta(bid);
+            if (meta) {
+                activeEntries.push({ ...meta, qty });
+                totalUnits += qty;
+                combinedDailyRate += meta.price * qty;
+            }
+        }
+    });
+
+    // Keep dropdown synchronized with first selected vehicle
+    if (sel) {
+        if (activeEntries.length > 0) {
+            sel.value = String(activeEntries[0].bus_id);
+        } else {
+            sel.value = '';
+        }
+    }
+
+    // Write JSON payload
+    if (hiddenInput) {
+        hiddenInput.value = JSON.stringify(activeEntries.map(e => ({ bus_id: e.bus_id, qty: e.qty })));
+    }
+
+    // Update badges & summary list
+    if (summaryCountEl) summaryCountEl.textContent = totalUnits;
+    if (dailyRateEl) dailyRateEl.textContent = `${combinedDailyRate.toLocaleString('fr-FR')} FCFA`;
+
+    if (activeEntries.length === 0) {
+        if (badgeEl) badgeEl.textContent = 'Aucun véhicule sélectionné';
+        if (summaryListEl) {
+            summaryListEl.innerHTML = `<div class="fw-bold text-white fs-6" id="summaryVehicleName">Aucun véhicule choisi</div><div class="text-white-50 small" id="summaryVehiclePlate">—</div>`;
+        }
+    } else if (activeEntries.length === 1 && activeEntries[0].qty === 1) {
+        const it = activeEntries[0];
+        if (badgeEl) badgeEl.textContent = `${it.brand} ${it.model} (${it.plate})`;
+        if (summaryListEl) {
+            summaryListEl.innerHTML = renderSummaryRows(activeEntries);
+        }
+    } else {
+        if (badgeEl) badgeEl.textContent = `${totalUnits} véhicule${totalUnits > 1 ? 's' : ''} (${activeEntries.length} modèle${activeEntries.length > 1 ? 's' : ''})`;
+        if (summaryListEl) {
+            summaryListEl.innerHTML = renderSummaryRows(activeEntries);
+        }
+    }
 
     calculateRentalTotals();
 }
 
+function renderSummaryRows(entries) {
+    return entries.map(it => `
+        <div class="summary-vehicle-row">
+            <div class="text-truncate" style="min-width:0;">
+                <div class="fw-bold text-white text-truncate">${it.qty}× ${it.brand} ${it.model}</div>
+                <div class="text-white-50" style="font-size:0.68rem;">${it.plate} • ${(it.price * it.qty).toLocaleString('fr-FR')} F/j</div>
+            </div>
+            <div class="sv-controls">
+                <button type="button" class="sv-btn" onclick="adjustCarQty('${it.bus_id}', -1)" title="Réduire">−</button>
+                <button type="button" class="sv-btn" onclick="adjustCarQty('${it.bus_id}', 1)" title="Ajouter">+</button>
+                <button type="button" class="sv-btn" onclick="setCarQty('${it.bus_id}', 0)" title="Retirer">×</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function setCarQty(busId, qty) {
+    const bid = String(busId);
+    const cleanQty = Math.max(0, Math.min(20, parseInt(qty, 10) || 0));
+    if (cleanQty <= 0) {
+        delete selectedVehicles[bid];
+    } else {
+        selectedVehicles[bid] = cleanQty;
+    }
+    syncVehicleUI();
+}
+
+function adjustCarQty(busId, delta) {
+    const bid = String(busId);
+    const current = selectedVehicles[bid] || 0;
+    setCarQty(bid, current + delta);
+}
+
+function toggleOrAddCar(busId) {
+    const bid = String(busId);
+    const current = selectedVehicles[bid] || 0;
+    setCarQty(bid, current === 0 ? 1 : current + 1);
+}
+
+function selectAllCars() {
+    document.querySelectorAll('.vehicle-picker-card').forEach(card => {
+        if (card.style.display === 'none') return;
+        const bid = String(card.getAttribute('data-bus-id'));
+        if (!selectedVehicles[bid]) selectedVehicles[bid] = 1;
+    });
+    syncVehicleUI();
+}
+
+function clearAllCars() {
+    Object.keys(selectedVehicles).forEach(k => delete selectedVehicles[k]);
+    syncVehicleUI();
+}
+
+function filterFleetCards(query) {
+    const q = (query || '').trim().toLowerCase();
+    document.querySelectorAll('.vehicle-picker-card').forEach(card => {
+        const hay = card.getAttribute('data-search') || '';
+        card.style.display = (!q || hay.includes(q)) ? '' : 'none';
+    });
+}
+
+// Dropdown change handler adds/selects that vehicle
+function onCarSelectChange(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    const bid = String(opt.value);
+    if (!selectedVehicles[bid]) {
+        selectedVehicles[bid] = 1;
+    }
+    syncVehicleUI();
+}
+
 function pickCarById(busId) {
-    const sel = document.getElementById('bus_id');
-    if (sel) {
-        sel.value = busId;
-        onCarSelectChange(sel);
+    toggleOrAddCar(busId);
+}
+
+async function submitQuickAddCar() {
+    const errEl = document.getElementById('quickAddCarError');
+    const btn = document.getElementById('btnSubmitQuickAddCar');
+    errEl.classList.add('d-none');
+
+    const payload = {
+        brand: document.getElementById('qa_brand').value.trim(),
+        model: document.getElementById('qa_model').value.trim(),
+        bus_number: document.getElementById('qa_plate').value.trim(),
+        capacity: parseInt(document.getElementById('qa_capacity').value || '5', 10),
+        regular_price: parseInt(document.getElementById('qa_price').value || '80000', 10)
+    };
+
+    if (!payload.model || !payload.bus_number) {
+        errEl.textContent = 'Veuillez renseigner le modèle et l\'immatriculation.';
+        errEl.classList.remove('d-none');
+        return;
+    }
+
+    btn.disabled = true;
+    try {
+        const res = await fetch('/admin/teller/quick-add-car', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            errEl.textContent = data.error || 'Erreur lors de l\'ajout du véhicule.';
+            errEl.classList.remove('d-none');
+            return;
+        }
+        const b = data.bus;
+        // Append to dropdown
+        const sel = document.getElementById('bus_id');
+        if (sel) {
+            const opt = document.createElement('option');
+            opt.value = b.id;
+            opt.setAttribute('data-brand', b.brand);
+            opt.setAttribute('data-model', b.model);
+            opt.setAttribute('data-plate', b.bus_number);
+            opt.setAttribute('data-capacity', b.capacity);
+            opt.setAttribute('data-price', b.price);
+            opt.textContent = `${b.brand} ${b.model} (${b.bus_number}) — ${Number(b.price).toLocaleString('fr-FR')} FCFA/jour • ${b.capacity} places`;
+            sel.appendChild(opt);
+        }
+        // Append card to grid
+        const grid = document.getElementById('vehiclePickerGrid');
+        if (grid) {
+            const card = document.createElement('div');
+            card.className = 'vehicle-picker-card text-center';
+            card.setAttribute('data-bus-id', b.id);
+            card.setAttribute('data-brand', b.brand);
+            card.setAttribute('data-model', b.model);
+            card.setAttribute('data-plate', b.bus_number);
+            card.setAttribute('data-price', b.price);
+            card.setAttribute('data-search', `${b.brand} ${b.model} ${b.bus_number}`.toLowerCase());
+            card.onclick = () => toggleOrAddCar(b.id);
+            card.innerHTML = `
+                <div>
+                    <div class="d-flex justify-content-between align-items-center gap-1">
+                        <span class="badge bg-dark-subtle text-dark border text-truncate" style="font-size:0.64rem; max-width:110px;">${b.bus_number}</span>
+                        <span class="badge bg-light text-muted border" style="font-size:0.58rem;">${b.capacity} pl.</span>
+                    </div>
+                    <div class="vehicle-thumb-wrap"><i class="bi bi-car-front-fill fs-2 text-danger"></i></div>
+                    <div class="fw-bold text-dark text-truncate" style="font-size:0.79rem;">${b.brand} ${b.model}</div>
+                    <div class="text-danger fw-bold mt-1" style="font-size:0.74rem;">${Number(b.price).toLocaleString('fr-FR')} F/j</div>
+                </div>
+                <div class="vehicle-qty-stepper" onclick="event.stopPropagation()">
+                    <button type="button" class="vehicle-qty-btn btn-minus" onclick="adjustCarQty('${b.id}', -1)" title="Réduire">−</button>
+                    <span class="vehicle-qty-count" id="qty-badge-${b.id}">0</span>
+                    <button type="button" class="vehicle-qty-btn btn-plus" onclick="adjustCarQty('${b.id}', 1)" title="Ajouter">+</button>
+                </div>
+            `;
+            grid.appendChild(card);
+        }
+        // Update total count badge
+        const totalBadge = document.getElementById('fleetTotalCountBadge');
+        if (totalBadge) {
+            const cnt = document.querySelectorAll('.vehicle-picker-card').length;
+            totalBadge.textContent = `${cnt} véhicules`;
+        }
+        // Auto-select newly added car
+        setCarQty(b.id, 1);
+        // Reset modal inputs and close
+        document.getElementById('qa_model').value = '';
+        document.getElementById('qa_plate').value = '';
+        const modalEl = document.getElementById('quickAddCarModal');
+        const inst = bootstrap.Modal.getInstance(modalEl);
+        if (inst) inst.hide();
+    } catch (err) {
+        errEl.textContent = 'Erreur réseau lors de l\'ajout.';
+        errEl.classList.remove('d-none');
+    } finally {
+        btn.disabled = false;
     }
 }
 
-// Calculation of days and total price
+// Calculation of days and total price across ALL selected vehicles
 function calculateRentalTotals() {
     const dateFromVal = document.getElementById('date_from').value;
     const dateToVal = document.getElementById('date_to').value;
-    const busSelect = document.getElementById('bus_id');
-    const opt = busSelect.options[busSelect.selectedIndex];
 
-    let dailyRate = 100000;
-    if (opt && opt.getAttribute('data-price')) {
-        dailyRate = parseInt(opt.getAttribute('data-price'));
-    }
+    let dailyRate = 0;
+    Object.entries(selectedVehicles).forEach(([bid, qty]) => {
+        const meta = getCarMeta(bid);
+        if (meta && qty > 0) {
+            dailyRate += meta.price * qty;
+        }
+    });
 
     let days = 1;
     if (dateFromVal && dateToVal) {
@@ -649,11 +1117,10 @@ function calculateRentalTotals() {
     const total = days * dailyRate;
     document.getElementById('summaryDuration').textContent = `${days} jour${days > 1 ? 's' : ''}`;
     document.getElementById('summaryTotalPriceDisplay').innerHTML = `${total.toLocaleString('fr-FR')} <small class="fs-6 text-white-50">FCFA</small>`;
-    
-    // Auto-fill override field if empty
+
     const totalOverride = document.getElementById('total_price');
     if (totalOverride && !totalOverride.value) {
-        totalOverride.placeholder = total;
+        totalOverride.placeholder = total > 0 ? total : 'Montant final en FCFA';
     }
 }
 

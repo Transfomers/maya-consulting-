@@ -435,6 +435,188 @@ def teller_dashboard():
                            upcoming_trips=upcoming_trips,
                            caisse=caisse)
 
+def _parse_seats_int(val, default=5):
+    if isinstance(val, int):
+        return max(1, val)
+    if not val:
+        return default
+    import re
+    m = re.search(r'\d+', str(val))
+    return max(1, int(m.group(0))) if m else default
+
+
+def sync_express_cars_to_sqlite():
+    """Ensure every vehicle from Express db.json exists in SQLite Bus table and return {bus_id: img_url}."""
+    car_images = {}
+    db_path = current_app.config.get('EXPRESS_DB_JSON')
+    if not db_path or not os.path.exists(db_path):
+        return car_images
+    try:
+        with open(db_path, 'r', encoding='utf-8') as f:
+            exp_db = json.load(f)
+        cars = exp_db.get('cars', [])
+        if not cars:
+            return car_images
+        default_agency = Agency.query.first()
+        agency_id = default_agency.id if default_agency else 1
+        changed = False
+        for c in cars:
+            cid = str(c.get('id') or '')
+            plate = (c.get('plate') or '').strip()
+            brand = (c.get('brand') or c.get('mark') or 'Toyota').strip()
+            model = (c.get('model') or c.get('name') or 'Véhicule VIP').strip()
+            price = int(c.get('pricePerDay') or c.get('regularPrice') or 100000)
+            is_promo = bool(c.get('isPromo'))
+            promo_price = int(c.get('promoPrice')) if c.get('promoPrice') else None
+            regular_price = int(c.get('regularPrice') or price)
+            capacity = _parse_seats_int(c.get('seats'), 5)
+            img_url = c.get('img') or c.get('image') or ''
+
+            bus = None
+            if cid.startswith('bus-'):
+                try:
+                    bus = Bus.query.get(int(cid.split('-', 1)[1]))
+                except (ValueError, TypeError):
+                    bus = None
+            if not bus and plate:
+                bus = Bus.query.filter_by(bus_number=plate).first()
+            if not bus:
+                bus = Bus.query.filter(Bus.model.ilike(model), Bus.is_deleted == False).first()
+
+            if not bus:
+                safe_plate = plate or f"3M-{random.randint(100, 999)}-{random.randint(10, 99)}"
+                if Bus.query.filter_by(bus_number=safe_plate).first():
+                    safe_plate = f"{safe_plate[:14]}-{random.randint(10, 99)}"
+                bus = Bus(
+                    bus_number=safe_plate,
+                    brand=brand,
+                    model=model[:50],
+                    capacity=capacity,
+                    status='active',
+                    regular_price=regular_price,
+                    is_promo=is_promo,
+                    promo_price=promo_price,
+                    division='LOCATION',
+                    agency_id=agency_id,
+                    is_deleted=False,
+                )
+                db.session.add(bus)
+                db.session.flush()
+                changed = True
+            else:
+                if bus.is_deleted:
+                    continue
+                if (not bus.brand or bus.brand.strip() == '') and brand:
+                    bus.brand = brand
+                    changed = True
+                if plate and (bus.bus_number or '').startswith('A-SAISIR'):
+                    if not Bus.query.filter(Bus.bus_number == plate, Bus.id != bus.id).first():
+                        bus.bus_number = plate
+                        changed = True
+                if not bus.regular_price and regular_price:
+                    bus.regular_price = regular_price
+                    changed = True
+
+            if bus and img_url:
+                car_images[bus.id] = img_url
+
+        if changed:
+            db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.warning(f"sync_express_cars_to_sqlite error: {e}")
+    return car_images
+
+
+@admin.route('/admin/teller/quick-add-car', methods=['POST'])
+@login_required
+@teller_required
+def teller_quick_add_car():
+    data = request.get_json(silent=True) or request.form
+    brand = (data.get('brand') or 'Toyota').strip()[:50]
+    model = (data.get('model') or '').strip()[:50]
+    bus_number = (data.get('bus_number') or '').strip().upper()[:20]
+    try:
+        capacity = max(1, min(60, int(data.get('capacity') or 5)))
+    except (ValueError, TypeError):
+        capacity = 5
+    try:
+        regular_price = max(5000, int(float(data.get('regular_price') or 70000)))
+    except (ValueError, TypeError):
+        regular_price = 70000
+
+    if not model or not bus_number:
+        return jsonify({'success': False, 'error': 'Modèle et immatriculation obligatoires.'}), 400
+
+    if Bus.query.filter_by(bus_number=bus_number).first():
+        return jsonify({'success': False, 'error': f"L'immatriculation {bus_number} existe déjà dans le système."}), 409
+
+    agency_id = current_user.agency_id
+    if not agency_id:
+        ag = Agency.query.first()
+        agency_id = ag.id if ag else 1
+
+    bus = Bus(
+        bus_number=bus_number,
+        brand=brand,
+        model=model,
+        capacity=capacity,
+        status='active',
+        regular_price=regular_price,
+        is_promo=False,
+        division='LOCATION',
+        agency_id=agency_id,
+        is_deleted=False,
+    )
+    db.session.add(bus)
+    db.session.commit()
+
+    # Sync into Express db.json so the vehicle is also visible across the entire system
+    try:
+        db_path = current_app.config.get('EXPRESS_DB_JSON')
+        if db_path and os.path.exists(db_path):
+            with open(db_path, 'r', encoding='utf-8') as f:
+                exp_db = json.load(f)
+            cars = exp_db.setdefault('cars', [])
+            cars.append({
+                "id": f"bus-{bus.id}",
+                "name": f"{brand} {model}".strip(),
+                "model": model,
+                "brand": brand,
+                "mark": brand,
+                "category": "VIP",
+                "price": f"{regular_price:,}".replace(',', ' ') + " FCFA / jour",
+                "pricePerDay": regular_price,
+                "seats": f"{capacity} places",
+                "status": "Disponible",
+                "plate": bus_number,
+                "img": "/images/cars/flotte/landcruiser.webp",
+                "image": "/images/cars/flotte/landcruiser.webp",
+                "photos": ["/images/cars/flotte/landcruiser.webp"],
+                "isPromo": False,
+                "description": f"{brand} {model} — {regular_price:,}".replace(',', ' ') + " FCFA / jour."
+            })
+            with atomic_write(db_path) as f:
+                json.dump(exp_db, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        current_app.logger.warning(f"teller_quick_add_car db.json sync warning: {e}")
+
+    log_audit("QUICK_ADD_CAR", "Bus", bus.id, f"Added vehicle {brand} {model} ({bus_number}) from POS")
+    return jsonify({
+        'success': True,
+        'bus': {
+            'id': bus.id,
+            'brand': bus.brand,
+            'model': bus.model,
+            'bus_number': bus.bus_number,
+            'capacity': bus.capacity,
+            'price': bus.regular_price,
+            'is_promo': False,
+            'img': ''
+        }
+    })
+
+
 @admin.route('/admin/teller/book', methods=['GET', 'POST'])
 @login_required
 @teller_required
@@ -446,6 +628,7 @@ def teller_book():
         phone = request.form.get('phone', '').strip()
         email = request.form.get('email', '').strip()
         bus_id = request.form.get('bus_id') or request.form.get('car_id')
+        selected_vehicles_raw = request.form.get('selected_vehicles_json', '').strip()
         date_from_str = request.form.get('date_from', '').strip()
         date_to_str = request.form.get('date_to', '').strip()
         payment_method = request.form.get('payment_method', 'cash').strip().lower() # 'mobile', 'cash', 'pending'
@@ -453,11 +636,42 @@ def teller_book():
         driver_id = request.form.get('driver_id')
         total_price_form = request.form.get('total_price', type=float)
 
-        if not all([client_name, surname, bus_id, date_from_str, date_to_str]):
-            flash("Veuillez renseigner le prénom, le nom, le véhicule VIP et les dates (du / au).", "danger")
+        selected_items = []
+        if selected_vehicles_raw:
+            try:
+                parsed = json.loads(selected_vehicles_raw)
+                if isinstance(parsed, list):
+                    for item in parsed:
+                        bid = int(item.get('bus_id') or 0)
+                        qty = max(1, int(item.get('qty') or 1))
+                        if bid > 0:
+                            b_obj = Bus.query.get(bid)
+                            if b_obj and not b_obj.is_deleted:
+                                rate = b_obj.promo_price if (b_obj.is_promo and b_obj.promo_price) else (b_obj.regular_price or 100000)
+                                selected_items.append({'bus': b_obj, 'qty': qty, 'rate': int(rate)})
+            except Exception:
+                selected_items = []
+
+        if not selected_items and bus_id:
+            b_obj = Bus.query.get_or_404(int(bus_id))
+            rate = b_obj.promo_price if (b_obj.is_promo and b_obj.promo_price) else (b_obj.regular_price or 100000)
+            selected_items.append({'bus': b_obj, 'qty': 1, 'rate': int(rate)})
+
+        if not all([client_name, surname, date_from_str, date_to_str]) or not selected_items:
+            flash("Veuillez renseigner le prénom, le nom, au moins un véhicule VIP et les dates (du / au).", "danger")
             return redirect(url_for('admin.teller_book'))
 
-        bus = Bus.query.get_or_404(int(bus_id))
+        bus = selected_items[0]['bus']
+        total_units = sum(it['qty'] for it in selected_items)
+        if len(selected_items) == 1 and total_units == 1:
+            car_display_label = f"{bus.brand or 'Toyota'} {bus.model} ({bus.bus_number})".strip()
+        else:
+            car_display_label = " + ".join(
+                f"{it['qty']}x {(it['bus'].brand or 'Toyota')} {it['bus'].model} ({it['bus'].bus_number})"
+                for it in selected_items
+            )
+            fleet_note = f"[Flotte: {car_display_label}]"
+            note = f"{fleet_note} {note}".strip()
 
         # Parse date from & date to
         try:
@@ -484,8 +698,8 @@ def teller_book():
         delta = arr_dt - dep_dt
         days = max(1, delta.days + (1 if delta.seconds > 3600*4 else 0))
 
-        # Determine daily rate
-        daily_rate = bus.promo_price if (bus.is_promo and bus.promo_price) else (bus.regular_price or 100000)
+        # Determine combined daily rate across all selected vehicles & quantities
+        daily_rate = sum(it['rate'] * it['qty'] for it in selected_items)
         calculated_total = float(days * daily_rate)
         final_price = total_price_form if (total_price_form and total_price_form > 0) else calculated_total
 
@@ -591,8 +805,17 @@ def teller_book():
             "clientName": full_passenger_name,
             "phone": passenger_user.phone or phone or "",
             "email": passenger_user.email or email or "",
-            "carName": f"{bus.brand} {bus.model}",
-            "carId": f"car-{bus.id}",
+            "carName": car_display_label,
+            "carId": f"bus-{bus.id}",
+            "vehicles": [
+                {
+                    "busId": it['bus'].id,
+                    "name": f"{it['bus'].brand or 'Toyota'} {it['bus'].model}".strip(),
+                    "plate": it['bus'].bus_number,
+                    "qty": it['qty'],
+                    "dailyRate": it['rate']
+                } for it in selected_items
+            ],
             "pickUp": "Comptoir Agence 3M SERVICES",
             "dropOff": "Comptoir Agence 3M SERVICES",
             "pickTime": dep_dt.strftime('%Y-%m-%d %H:%M'),
@@ -610,11 +833,11 @@ def teller_book():
         # Operations notification
         trigger_notification(
             title="🚗 Contrat VIP Émis au Comptoir",
-            message=f"Réservation #{booking_code} pour {full_passenger_name} — {bus.brand} {bus.model} du {dep_dt.strftime('%d/%m/%Y %H:%M')} au {arr_dt.strftime('%d/%m/%Y %H:%M')}. Règlement : {payment_method.upper()} ({final_price:,.0f} FCFA).",
+            message=f"Réservation #{booking_code} pour {full_passenger_name} — {car_display_label} du {dep_dt.strftime('%d/%m/%Y %H:%M')} au {arr_dt.strftime('%d/%m/%Y %H:%M')}. Règlement : {payment_method.upper()} ({final_price:,.0f} FCFA).",
             type="success", category='booking', role_target='super_admin'
         )
 
-        log_audit("TELLER_BOOKING", "Booking", booking.id, f"VIP POS Booking {booking_code} for {full_passenger_name} ({bus.brand} {bus.model})")
+        log_audit("TELLER_BOOKING", "Booking", booking.id, f"VIP POS Booking {booking_code} for {full_passenger_name} ({car_display_label})")
 
         flash(f"Contrat de location VIP #{booking_code} émis avec succès pour {full_passenger_name} !", "success")
 
@@ -625,7 +848,7 @@ def teller_book():
             'surname': surname,
             'full_name': full_passenger_name,
             'phone': passenger_user.phone or phone or '',
-            'car_name': f"{bus.brand} {bus.model} ({bus.bus_number})",
+            'car_name': car_display_label,
             'date_from': dep_dt.strftime('%d/%m/%Y %H:%M'),
             'date_to': arr_dt.strftime('%d/%m/%Y %H:%M'),
             'days': days,
@@ -636,7 +859,8 @@ def teller_book():
         }
         return redirect(url_for('admin.teller_book', **redirect_args))
 
-    # GET Request: Fetch VIP fleet, drivers, existing clients and recent bookings
+    # GET Request: Sync system cars from db.json -> SQLite, then fetch all VIP fleet, drivers, clients
+    car_images = sync_express_cars_to_sqlite()
     buses = Bus.query.filter_by(is_deleted=False).order_by(Bus.id.asc()).all()
     drivers = Driver.query.filter_by(is_deleted=False).all()
     clients = User.query.filter_by(role='client', is_deleted=False).order_by(User.id.desc()).limit(40).all()
@@ -647,6 +871,7 @@ def teller_book():
     return render_template(
         'admin/teller_pos.html',
         buses=buses,
+        car_images=car_images,
         drivers=drivers,
         clients=clients,
         recent_bookings=recent_bookings,
