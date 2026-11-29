@@ -1744,18 +1744,6 @@
                 </a>
             </nav>
             {% endblock %}
-
-            <!-- Utilisateur connecté -->
-            <div class="admin-sidebar-footer px-3 py-3 d-flex align-items-center gap-2">
-                <div class="sidebar-user-avatar">{{ ((current_user.real_name or current_user.username or 'A').split()|map('first')|join)[:2]|upper }}</div>
-                <div class="user-details flex-grow-1 text-truncate">
-                    <div class="sidebar-user-name text-truncate">{{ current_user.real_name or current_user.username }}</div>
-                    <div class="sidebar-user-role">{{ 'Super admin' if current_user.role == 'super_admin' else 'Admin agence' if current_user.is_agency_scoped else current_user.role|capitalize }}</div>
-                </div>
-                <a href="{{ url_for('auth.logout') }}" class="btn-logout" title="Déconnexion" aria-label="Déconnexion">
-                    <i class="bi bi-box-arrow-right"></i>
-                </a>
-            </div>
         </aside>
 
         <!-- Right Side: Content Area (RentQ Light Gray) -->
