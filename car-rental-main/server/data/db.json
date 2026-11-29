@@ -99,7 +99,7 @@
     {
       "id": "bus-5",
       "name": "Berline Toyota",
-      "model": "Camry Berline Prestige",
+      "model": "Toyota Camry V6",
       "brand": "Toyota",
       "mark": "Toyota",
       "category": "Berline",
@@ -107,15 +107,23 @@
       "pricePerDay": 60000,
       "seats": "5 places",
       "status": "Disponible",
-      "plate": "CE-331-BC",
-      "img": "/images/cars/flotte/berline-carte.webp",
-      "image": "/images/cars/flotte/berline-carte.webp",
+      "plate": "CE 973 NW",
+      "img": "/images/cars/flotte/berline-front.webp",
+      "image": "/images/cars/flotte/berline-front.webp",
       "photos": [
-        "/images/cars/flotte/berline-carte.webp",
-        "/images/cars/flotte/berline.webp"
+        "/images/cars/flotte/berline-front.webp",
+        "/images/cars/flotte/berline-rear.webp",
+        "/images/cars/flotte/berline-interior.webp",
+        "/images/cars/flotte/berline-carte.webp"
       ],
       "isPromo": false,
-      "description": "Berline Toyota — 60 000 FCFA / jour."
+      "description": "Berline Toyota — 60 000 FCFA / jour.",
+      "photoLabels": [
+        "Vue 3/4 Avant",
+        "Vue 3/4 Arrière",
+        "Intérieur & Poste de conduite",
+        "Vue Catalogue Officiel"
+      ]
     },
     {
       "id": "bus-2",
