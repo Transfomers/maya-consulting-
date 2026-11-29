@@ -3876,7 +3876,10 @@ def notifications():
     if agency_param and current_user.role == 'super_admin':
         query = query.filter_by(agency_id=agency_param)
 
-    notifs = query.order_by(SystemNotification.created_at.desc()).all()
+    notifs = [
+        n for n in query.order_by(SystemNotification.created_at.desc()).all()
+        if (n.category or '') not in ('shift', 'shift_admin') and 'auto-clôturé' not in (n.title or '').lower()
+    ]
     # Lu / non lu par utilisateur (drapeau partagé + lectures individuelles)
     for n in notifs:
         n.unread_for_me = _is_unread(n, read_ids)
@@ -3893,8 +3896,7 @@ def notifications():
         category_groups = [
             ('financial',   '💰 Financier',        'text-success'),
             ('agency_mgmt', '🏢 Agences',           'text-primary'),
-            ('shift_admin', '📋 Shifts',            'text-warning'),
-            ('operations',  '🚌 Opérations',        'text-info'),
+            ('operations',  '🚗 Opérations',        'text-info'),
             ('contract',    '📄 Contrats',          'text-danger'),
             ('feedback',    '⭐ Avis clients',      'text-warning'),
             ('security',    '🔐 Sécurité',          'text-danger'),
@@ -3906,8 +3908,7 @@ def notifications():
             ('parcel',     '📦 Colis',              'text-primary'),
             ('payment',    '💳 Paiements',          'text-warning'),
             ('wallet',     '👛 Portefeuille',       'text-info'),
-            ('shift',      '📋 Shifts',             'text-secondary'),
-            ('ops_agency', '🚌 Opérations',         'text-danger'),
+            ('ops_agency', '🚗 Opérations',         'text-danger'),
             ('contract',   '📄 Contrats',           'text-danger'),
             ('feedback',   '⭐ Avis clients',       'text-warning'),
         ]
@@ -4853,32 +4854,11 @@ def check_and_manage_shifts():
                     shift.status = 'auto_closed'
                     shift.closed_at = datetime.combine(shift.date, datetime.max.time())
                     shift.summary_notes = "Shift closed automatically by System. Admin forgot to close manually."
-                    db.session.flush()  # Flush the shift update before notification
+                    db.session.flush()  # Flush the shift update silently (no auto-close notification spam)
                 except Exception as shift_err:
                     db.session.rollback()
                     _app.logger.error(f"[ShiftAutoClose] Failed to close shift {shift.id}: {shift_err}")
                     continue
-
-                # Create notification — wrapped separately so a missing column
-                # (e.g. 'category' not yet migrated) cannot crash the request.
-                try:
-                    notif = SystemNotification(
-                        title=f"Shift {shift.date.strftime('%d/%m/%Y')} Auto-Clôturé",
-                        message=(
-                            f"Le shift du {shift.date.strftime('%d/%m/%Y')} pour "
-                            f"{agency.name} a été automatiquement clôturé par le système."
-                        ),
-                        type='warning',
-                        category='shift_admin',
-                        agency_id=agency.id,
-                    )
-                    db.session.add(notif)
-                    db.session.flush()
-                except Exception as notif_err:
-                    db.session.rollback()
-                    _app.logger.warning(
-                        f"[ShiftAutoClose] Notification skipped for shift {shift.id}: {notif_err}"
-                    )
 
             # 2. Auto-open today's shift if not exists
             try:
