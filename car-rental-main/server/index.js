@@ -1160,6 +1160,49 @@ app.put("/api/bookings/:id/status", authenticateToken, (req, res) => {
     req.user ? req.user.name || req.user.email : "Admin"
   );
 
+  const clientEmail = booking.clientEmail || booking.email || "";
+  if (clientEmail) {
+    const ref = booking.refCode || booking.id;
+    let evType = "booking_modified";
+    if (isConfirmed) evType = "booking_confirmed";
+    else if (isOngoing) evType = "mission_started";
+    else if (isCompleted) evType = "mission_completed";
+    else if (isCancelled) evType = String(status).toLowerCase().includes("rejet") || String(status).toLowerCase().includes("reject") ? "booking_rejected" : "booking_cancelled";
+
+    emitBusinessNotificationEvent({
+      event_type: evType,
+      email: clientEmail,
+      reference: ref,
+      idempotency_key: `booking_status:${booking.id}:${status}:${Date.now().toString().slice(0, -3)}`,
+      preferences: getClientNotificationPrefs(db, clientEmail),
+      data: {
+        name: booking.clientName || "Client VIP",
+        reference: ref,
+        vehicle: booking.carName || "Véhicule VIP",
+        pickup_date: booking.pickTime || "",
+        return_date: booking.dropTime || "",
+        status,
+        change_summary: note || `${previousStatus} → ${status}`,
+      },
+    });
+    if (isCompleted) {
+      emitBusinessNotificationEvent({
+        event_type: "review_request",
+        email: clientEmail,
+        reference: ref,
+        idempotency_key: `review_req:${booking.id}`,
+        preferences: getClientNotificationPrefs(db, clientEmail),
+        data: {
+          name: booking.clientName || "Client VIP",
+          reference: ref,
+          vehicle: booking.carName || "Véhicule VIP",
+          action_url: "https://3mservice.shop/account/dashboard",
+          action_label: "Noter mon trajet / Laisser un avis",
+        },
+      });
+    }
+  }
+
   res.json({ success: true, booking });
 });
 
@@ -1205,7 +1248,26 @@ app.put("/api/bookings/:id", authenticateToken, (req, res) => {
 
   db.bookings[index] = { ...db.bookings[index], ...req.body, id: req.params.id };
   writeDb(db);
-  res.json(db.bookings[index]);
+  const updatedBk = db.bookings[index];
+  const updEmail = updatedBk.clientEmail || updatedBk.email || "";
+  if (updEmail) {
+    emitBusinessNotificationEvent({
+      event_type: "booking_modified",
+      email: updEmail,
+      reference: updatedBk.refCode || updatedBk.id,
+      idempotency_key: `booking_upd:${updatedBk.id}:${Date.now().toString().slice(0, -3)}`,
+      preferences: getClientNotificationPrefs(db, updEmail),
+      data: {
+        name: updatedBk.clientName || "Client VIP",
+        reference: updatedBk.refCode || updatedBk.id,
+        vehicle: updatedBk.carName || "Véhicule VIP",
+        pickup_date: updatedBk.pickTime || "",
+        return_date: updatedBk.dropTime || "",
+        status: updatedBk.status || "",
+      },
+    });
+  }
+  res.json(updatedBk);
 });
 
 app.delete("/api/bookings/:id", authenticateToken, (req, res) => {
@@ -2136,6 +2198,23 @@ app.post("/api/clients/orders/:id/review", (req, res) => {
   });
 
   writeDb(db);
+  const revEmail = order.clientEmail || order.email || body.email || "";
+  if (revEmail) {
+    emitBusinessNotificationEvent({
+      event_type: "review_submitted",
+      email: revEmail,
+      reference: order.refCode || order.id,
+      idempotency_key: `trip_review:${order.id}`,
+      preferences: getClientNotificationPrefs(db, revEmail),
+      data: {
+        name: order.clientName || body.clientName || "Client VIP",
+        reference: order.refCode || order.id,
+        vehicle: order.carName || "Véhicule VIP",
+        status: `${rating}/5 ★`,
+        message_excerpt: comment || "Merci pour votre confiance !",
+      },
+    });
+  }
   res.status(201).json({ success: true, order, review: order.review });
 });
 

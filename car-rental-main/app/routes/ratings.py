@@ -130,6 +130,21 @@ def internal_rating():
     r.status, r.resolved_at = 'new', None          # un avis modifié repasse à traiter
     _notify(r, updated)
     db.session.commit()
+    if r.client_email:
+        from app.services.notification_engine import emit_notification
+        emit_notification(
+            'review_submitted',
+            r.client_email,
+            {
+                'name': r.client_name or 'Client VIP',
+                'reference': f"AVIS-{r.id}",
+                'status': f"{r.rating}/5 ★",
+                'message_excerpt': (r.comment or "Merci d'avoir partagé votre expérience avec 3M SERVICES !")[:400],
+            },
+            user_id=r.user_id,
+            reference=f"AVIS-{r.id}",
+            idempotency_key=f"exp_rating:{r.id}:{int(now.timestamp())}",
+        )
     return jsonify({'rating': r.to_public_dict()}), 200 if updated else 201
 
 
