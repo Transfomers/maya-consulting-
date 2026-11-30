@@ -2736,6 +2736,13 @@ app.get("/api/chats/:clientId", (req, res) => {
 
   const typingState = chatTypingState[cleanId] || { clientTypingUntil: 0, adminTypingUntil: 0 };
   const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  // Track live client presence (throttled write to db.json every 20s)
+  const prevSeenMs = chat.clientLastSeenAt ? Date.parse(chat.clientLastSeenAt) : 0;
+  if (!prevSeenMs || now - prevSeenMs >= 20000) {
+    chat.clientLastSeenAt = nowIso;
+    writeDb(db);
+  }
   const clientNotifications = Array.isArray(chat.clientNotifications) ? chat.clientNotifications : [];
   const promo = getEffectiveClientPromo(db, {
     clientId: rawId,

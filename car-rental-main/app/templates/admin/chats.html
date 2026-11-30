@@ -88,7 +88,7 @@
                         {% else %}
                         <span>{{ th_initials }}</span>
                         {% endif %}
-                        <span class="chat-online-dot"></span>
+                        <span class="chat-online-dot {{ 'is-online' if thread.isOnline else 'is-offline' }}" title="{{ 'En ligne' if thread.isOnline else 'Hors ligne' }}"></span>
                     </div>
                     <div class="chat-thread-body">
                         <div class="chat-thread-top">
@@ -139,13 +139,13 @@
                         {% else %}
                         <span>{{ active_initials }}</span>
                         {% endif %}
-                        <span class="chat-online-dot"></span>
+                        <span class="chat-online-dot {{ 'is-online' if active_chat.isOnline else 'is-offline' }}" id="activeClientAvatarDot"></span>
                     </div>
                     <div class="min-w-0">
                         <div class="chat-active-client-name text-truncate" id="activeClientHeaderName">{{ active_name }}</div>
                         <div class="chat-active-client-status text-truncate" id="activeClientHeaderStatus">
-                            <span class="chat-status-dot"></span>
-                            <span>En ligne</span>
+                            <span class="chat-status-dot {{ 'is-online' if active_chat.isOnline else 'is-offline' }}" id="activeClientStatusDot"></span>
+                            <span id="activeClientStatusText">{{ 'En ligne' if active_chat.isOnline else 'Hors ligne' }}</span>
                             {% if active_chat.clientPhone %}
                             <span class="chat-status-sep">&bull;</span>
                             <span id="activeClientHeaderSub">{{ active_chat.clientPhone }}</span>
@@ -252,7 +252,7 @@
                         {% else %}
                         <span>{{ active_initials }}</span>
                         {% endif %}
-                        <span class="chat-online-dot chat-online-dot-sm"></span>
+                        <span class="chat-online-dot chat-online-dot-sm {{ 'is-online' if active_chat.isOnline else 'is-offline' }}"></span>
                     </div>
                     {% endif %}
 
@@ -977,6 +977,14 @@
     border-radius: 50%;
     background: #22c55e;
     border: 2px solid #ffffff;
+}
+.chat-online-dot.is-online,
+.chat-status-dot.is-online {
+    background: #22c55e !important;
+}
+.chat-online-dot.is-offline,
+.chat-status-dot.is-offline {
+    background: #dc2626 !important;
 }
 .chat-online-dot-sm {
     width: 9px;
@@ -1952,6 +1960,12 @@ async function pollAllThreads(isInit = false) {
                     const previewEl = row.querySelector('.chat-thread-preview');
                     const timeEl = row.querySelector('.chat-thread-time');
                     const bottomEl = row.querySelector('.chat-thread-bottom');
+                    const dotEl = row.querySelector('.chat-online-dot');
+                    if (dotEl) {
+                        dotEl.classList.toggle('is-online', Boolean(t.isOnline));
+                        dotEl.classList.toggle('is-offline', !t.isOnline);
+                        dotEl.title = t.isOnline ? 'En ligne' : 'Hors ligne';
+                    }
                     if (previewEl && t.lastMessage) previewEl.textContent = t.lastMessage;
                     if (timeEl && t.lastMessageAt) timeEl.textContent = String(t.lastMessageAt).slice(11, 16);
                     if (bottomEl) {
@@ -2052,6 +2066,19 @@ async function pollMessages(manual = false) {
                 if (sName && newName && sName.textContent !== newName) sName.textContent = newName;
                 applyAvatar(sideItem.querySelector('.chat-avatar'), 'chat-online-dot');
             }
+            const isOnlineNow = Boolean(chat.isOnline);
+            [
+                document.querySelector('#activeClientHeaderAvatar .chat-online-dot'),
+                document.getElementById('activeClientStatusDot'),
+                sideItem?.querySelector('.chat-online-dot'),
+                ...document.querySelectorAll('.js-client-msg-avatar .chat-online-dot')
+            ].forEach(d => {
+                if (!d) return;
+                d.classList.toggle('is-online', isOnlineNow);
+                d.classList.toggle('is-offline', !isOnlineNow);
+            });
+            const statusTextEl = document.getElementById('activeClientStatusText');
+            if (statusTextEl) statusTextEl.textContent = isOnlineNow ? 'En ligne' : 'Hors ligne';
         })();
 
         const typingEl = document.getElementById('liveTypingIndicator');

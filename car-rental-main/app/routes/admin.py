@@ -7001,6 +7001,21 @@ def _enrich_chat_profile(chat, customers, visitor_profiles=None):
                 break
 
 
+def _is_client_online(chat_dict, window_seconds=60):
+    """Vrai si le client a été actif (polling/message) dans les dernières `window_seconds` secondes."""
+    if not isinstance(chat_dict, dict):
+        return False
+    ts_str = chat_dict.get('clientLastSeenAt')
+    if not ts_str:
+        return False
+    try:
+        dt = datetime.fromisoformat(str(ts_str).replace('Z', '+00:00'))
+        now_utc = datetime.utcnow().replace(tzinfo=dt.tzinfo)
+        return (now_utc - dt).total_seconds() <= window_seconds
+    except Exception:
+        return False
+
+
 def _sanitize_messages_for_role(messages, is_super_admin):
     cleaned = []
     for m in (messages or []):
@@ -7155,6 +7170,7 @@ def chats():
     view_active_chat = None
     for th in chat_threads:
         copy_th = dict(th)
+        copy_th['isOnline'] = _is_client_online(th)
         copy_th['messages'] = _sanitize_messages_for_role(th.get('messages') or [], is_super_admin)
         view_threads.append(copy_th)
         if active_chat and (th.get('id') == active_chat.get('id') and th.get('clientId') == active_chat.get('clientId')):
@@ -7228,6 +7244,7 @@ def poll_chat_threads():
             'lastSender': last_m.get('sender') or 'client',
             'lastMessageAt': last_ts,
             'unreadAdmin': int(th.get('unreadAdmin') or 0),
+            'isOnline': _is_client_online(th),
         })
 
     conv_map = {c.thread_id: c for c in _Conv.query.filter(
@@ -7523,6 +7540,7 @@ def get_admin_chat_messages(client_id):
                     _json.dump(exp_db, f, indent=2, ensure_ascii=False)
                 clean_chat = dict(chat)
                 _enrich_chat_profile(clean_chat, exp_db.get('customers', []))
+                clean_chat['isOnline'] = _is_client_online(chat)
                 clean_chat['liveLocation'] = active_live_location(chat)
                 clean_chat['messages'] = _sanitize_messages_for_role(
                     chat.get('messages') or [],
