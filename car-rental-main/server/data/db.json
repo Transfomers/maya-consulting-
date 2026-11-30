@@ -376,108 +376,7 @@
   ],
   "contacts": [],
   "subscribers": [],
-  "chats": [
-    {
-      "id": "3M-CLI-9978",
-      "clientId": "3M-CLI-9978",
-      "clientName": "àpara",
-      "clientPhone": "690090099",
-      "clientEmail": "superadmin@gmail.com",
-      "unreadAdmin": 0,
-      "unreadClient": 0,
-      "createdAt": "2026-11-26T13:45:37.220Z",
-      "lastMessageAt": "2026-11-26T14:19:06.183Z",
-      "lastMessage": "merci",
-      "messages": [
-        {
-          "id": "msg-1795700737221-892",
-          "sender": "client",
-          "senderName": "àpara",
-          "text": "Bonjour, quel est le tarif et la disponibilité pour une mission de 3 jours à Yaoundé ?",
-          "carInfo": null,
-          "timestamp": "2026-11-26T13:45:37.220Z"
-        },
-        {
-          "id": "msg-admin-1795697247088",
-          "sender": "admin",
-          "senderName": "Conciergerie VIP 3M (admin3m)",
-          "text": "hi",
-          "timestamp": "2026-11-26T13:47:27.088487Z",
-          "carInfo": null
-        },
-        {
-          "id": "msg-1795700898471-754",
-          "sender": "client",
-          "senderName": "àpara",
-          "text": "Hello 3M SERVICES,\n\nI would like to book this vehicle:\n\n🚗 Vehicle: Toyota Land Cruiser V8 LC200 Prestige\n📅 Pick-up: Yaoundé - Tsinga (Face FECAFOOT / 3M Services) — November 27, 2026\n🏁 Drop-off: Yaoundé - Agence Omnisports (Rue Foe) — November 28, 2026\n⏱️ Estimated duration: 1 Day(s)\n🔗 Vehicle card link: http://localhost:3001/models?car=bus-1\n\nPlease confirm availability and rental details.",
-          "carInfo": {
-            "id": "bus-1",
-            "name": "Toyota Land Cruiser V8 LC200 Prestige",
-            "price": 130000,
-            "image": "/images/cars/toyota-landcruiser-v8-black.webp",
-            "url": "http://localhost:3001/models?car=bus-1"
-          },
-          "timestamp": "2026-11-26T13:48:18.471Z"
-        },
-        {
-          "id": "msg-1795700914357-112",
-          "sender": "client",
-          "senderName": "àpara",
-          "text": "Hello 3M SERVICES,\n\nI would like to book this vehicle:\n\n🚗 Vehicle: Prado\n📅 Pick-up: Yaoundé - Tsinga (Face FECAFOOT / 3M Services) — November 27, 2026\n🏁 Drop-off: Yaoundé - Agence Omnisports (Rue Foe) — November 28, 2026\n⏱️ Estimated duration: 1 Day(s)\n🔗 Vehicle card link: http://localhost:3001/models?car=prado\n\nPlease confirm availability and rental details.",
-          "carInfo": {
-            "id": "prado",
-            "name": "Prado",
-            "price": 100000,
-            "image": "/images/cars/flyer-prado.webp",
-            "url": "http://localhost:3001/models?car=prado"
-          },
-          "timestamp": "2026-11-26T13:48:34.357Z"
-        },
-        {
-          "id": "msg-admin-1795699033978",
-          "sender": "admin",
-          "senderName": "Administrateur Général 3M SERVICES",
-          "text": "welcome",
-          "timestamp": "2026-11-26T14:17:13.978025Z",
-          "carInfo": null
-        },
-        {
-          "id": "msg-1795702746183-422",
-          "sender": "client",
-          "senderName": "àpara",
-          "text": "merci",
-          "carInfo": null,
-          "timestamp": "2026-11-26T14:19:06.183Z"
-        }
-      ],
-      "aliases": [
-        "GUEST-431524"
-      ],
-      "clientNotifications": [
-        {
-          "id": "cnotif-1795699033978-1",
-          "msgId": "msg-admin-1795699033978",
-          "title": "Nouveau message — Conciergerie 3M",
-          "message": "welcome",
-          "senderName": "Administrateur Général 3M SERVICES",
-          "type": "chat",
-          "createdAt": "2026-11-26T14:17:13.978025Z",
-          "read": true
-        },
-        {
-          "id": "cnotif-1795697247090-0",
-          "msgId": "msg-admin-1795697247088",
-          "title": "Nouveau message — Conciergerie 3M",
-          "message": "hi",
-          "senderName": "Conciergerie VIP 3M (admin3m)",
-          "type": "chat",
-          "createdAt": "2026-11-26T13:47:27.088487Z",
-          "read": true
-        }
-      ],
-      "clientCity": "Yaoundé"
-    }
-  ],
+  "chats": [],
   "apartments": [
     {
       "id": "apt-02",
@@ -510,34 +409,55 @@
       "minStayNights": 1,
       "paymentTerms": "50% acompte à la réservation, solde à la remise des clés (MoMo / OM / Espèces / Virement)",
       "longStayDiscount": "-10% dès 7 nuits • -20% dès 30 nuits",
-      "photosCount": 3,
-      "image": "/Asset/appartements/appartement-meuble-chambre-bleue.webp",
+      "photosCount": 6,
+      "image": "/Asset/appartements/apt-vip-08-chambre-bleue.webp",
       "gallery": [
         {
-          "id": 1,
-          "url": "/Asset/appartements/appartement-meuble-chambre-bleue.webp",
-          "filename": "appartement-meuble-chambre-bleue.webp",
-          "category": "Façade / Vue principale",
-          "caption": "Résidence Cosy Tsinga (Face FECAFOOT)",
+          "url": "/Asset/appartements/apt-vip-08-chambre-bleue.webp",
+          "filename": "apt-vip-08-chambre-bleue.webp",
+          "category": "Chambre",
+          "caption": "Chambre Bleue VIP avec dressing",
           "order": 0,
           "isCover": true
         },
         {
-          "id": 3,
-          "url": "/uploads/apartments/apt-02/apt-02-261124153719-91bf6a.jpeg",
-          "filename": "apt-02-261124153719-91bf6a.jpeg",
-          "category": "Façade / Vue principale",
-          "caption": "Résidence Cosy Tsinga (Face FECAFOOT)",
+          "url": "/Asset/appartements/apt-vip-04-salle-a-manger.webp",
+          "filename": "apt-vip-04-salle-a-manger.webp",
+          "category": "Salon",
+          "caption": "Salle à manger & cheminée décorative",
           "order": 1,
           "isCover": false
         },
         {
-          "id": 4,
-          "url": "/uploads/apartments/apt-02/apt-02-261124153719-746c15.jpeg",
-          "filename": "apt-02-261124153719-746c15.jpeg",
-          "category": "Façade / Vue principale",
-          "caption": "Résidence Cosy Tsinga (Face FECAFOOT)",
+          "url": "/Asset/appartements/apt-vip-03-salon-cuir.webp",
+          "filename": "apt-vip-03-salon-cuir.webp",
+          "category": "Salon",
+          "caption": "Salon cuir beige & table basse verre",
           "order": 2,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-05-cuisine-equipee.webp",
+          "filename": "apt-vip-05-cuisine-equipee.webp",
+          "category": "Cuisine",
+          "caption": "Cuisine moderne entièrement équipée",
+          "order": 3,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-07-chambre-emeraude.webp",
+          "filename": "apt-vip-07-chambre-emeraude.webp",
+          "category": "Chambre",
+          "caption": "Chambre Émeraude climatisée",
+          "order": 4,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-11-salle-de-bain-bois.webp",
+          "filename": "apt-vip-11-salle-de-bain-bois.webp",
+          "category": "Salle de bain",
+          "caption": "Salle de bain bois naturel & vasque",
+          "order": 5,
           "isCover": false
         }
       ],
@@ -555,7 +475,15 @@
       "isFeatured": false,
       "managerName": "Conciergerie 3M SERVICES",
       "availableFrom": null,
-      "bookedDates": []
+      "bookedDates": [],
+      "images": [
+        "/Asset/appartements/apt-vip-08-chambre-bleue.webp",
+        "/Asset/appartements/apt-vip-04-salle-a-manger.webp",
+        "/Asset/appartements/apt-vip-03-salon-cuir.webp",
+        "/Asset/appartements/apt-vip-05-cuisine-equipee.webp",
+        "/Asset/appartements/apt-vip-07-chambre-emeraude.webp",
+        "/Asset/appartements/apt-vip-11-salle-de-bain-bois.webp"
+      ]
     },
     {
       "id": "apt-03",
@@ -588,17 +516,104 @@
       "minStayNights": 1,
       "paymentTerms": "",
       "longStayDiscount": "",
-      "photosCount": 1,
-      "image": "/Asset/appartements/appartement-meuble-chambre-confort.webp",
+      "photosCount": 12,
+      "image": "/Asset/appartements/apt-vip-01-salon-tv.webp",
       "gallery": [
         {
-          "id": 2,
-          "url": "/Asset/appartements/appartement-meuble-chambre-confort.webp",
-          "filename": "appartement-meuble-chambre-confort.webp",
-          "category": "Façade / Vue principale",
-          "caption": "Grand Standing Tsinga (Face FECAFOOT)",
+          "url": "/Asset/appartements/apt-vip-01-salon-tv.webp",
+          "filename": "apt-vip-01-salon-tv.webp",
+          "category": "Vue principale",
+          "caption": "Grand séjour & coin TV marbre noir",
           "order": 0,
           "isCover": true
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-02-salon-lumineux.webp",
+          "filename": "apt-vip-02-salon-lumineux.webp",
+          "category": "Salon",
+          "caption": "Salon lumineux avec éclairage LED",
+          "order": 1,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-03-salon-cuir.webp",
+          "filename": "apt-vip-03-salon-cuir.webp",
+          "category": "Salon",
+          "caption": "Salon cuir beige & table basse verre",
+          "order": 2,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-04-salle-a-manger.webp",
+          "filename": "apt-vip-04-salle-a-manger.webp",
+          "category": "Salon",
+          "caption": "Salle à manger & cheminée décorative",
+          "order": 3,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-05-cuisine-equipee.webp",
+          "filename": "apt-vip-05-cuisine-equipee.webp",
+          "category": "Cuisine",
+          "caption": "Cuisine moderne entièrement équipée",
+          "order": 4,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-06-suite-parentale.webp",
+          "filename": "apt-vip-06-suite-parentale.webp",
+          "category": "Chambre",
+          "caption": "Suite parentale lit King Size",
+          "order": 5,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-07-chambre-emeraude.webp",
+          "filename": "apt-vip-07-chambre-emeraude.webp",
+          "category": "Chambre",
+          "caption": "Chambre Émeraude climatisée",
+          "order": 6,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-08-chambre-bleue.webp",
+          "filename": "apt-vip-08-chambre-bleue.webp",
+          "category": "Chambre",
+          "caption": "Chambre Bleue VIP avec dressing",
+          "order": 7,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-09-chambre-bordeaux.webp",
+          "filename": "apt-vip-09-chambre-bordeaux.webp",
+          "category": "Chambre",
+          "caption": "Chambre Bordeaux climatisée",
+          "order": 8,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-10-salle-de-bain-ocre.webp",
+          "filename": "apt-vip-10-salle-de-bain-ocre.webp",
+          "category": "Salle de bain",
+          "caption": "Salle de bain moderne douche vitrée",
+          "order": 9,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-11-salle-de-bain-bois.webp",
+          "filename": "apt-vip-11-salle-de-bain-bois.webp",
+          "category": "Salle de bain",
+          "caption": "Salle de bain bois naturel & vasque",
+          "order": 10,
+          "isCover": false
+        },
+        {
+          "url": "/Asset/appartements/apt-vip-12-couloir-marbre.webp",
+          "filename": "apt-vip-12-couloir-marbre.webp",
+          "category": "Intérieur",
+          "caption": "Couloir carrelage marbre blanc",
+          "order": 11,
+          "isCover": false
         }
       ],
       "status": "Disponible",
@@ -622,7 +637,21 @@
       "isFeatured": false,
       "managerName": "Conciergerie 3M SERVICES",
       "availableFrom": null,
-      "bookedDates": []
+      "bookedDates": [],
+      "images": [
+        "/Asset/appartements/apt-vip-01-salon-tv.webp",
+        "/Asset/appartements/apt-vip-02-salon-lumineux.webp",
+        "/Asset/appartements/apt-vip-03-salon-cuir.webp",
+        "/Asset/appartements/apt-vip-04-salle-a-manger.webp",
+        "/Asset/appartements/apt-vip-05-cuisine-equipee.webp",
+        "/Asset/appartements/apt-vip-06-suite-parentale.webp",
+        "/Asset/appartements/apt-vip-07-chambre-emeraude.webp",
+        "/Asset/appartements/apt-vip-08-chambre-bleue.webp",
+        "/Asset/appartements/apt-vip-09-chambre-bordeaux.webp",
+        "/Asset/appartements/apt-vip-10-salle-de-bain-ocre.webp",
+        "/Asset/appartements/apt-vip-11-salle-de-bain-bois.webp",
+        "/Asset/appartements/apt-vip-12-couloir-marbre.webp"
+      ]
     }
   ],
   "visitors": [],
@@ -659,5 +688,6 @@
       "user": "Site Web",
       "timestamp": "2026-11-27T13:39:53.394Z"
     }
-  ]
+  ],
+  "deletedMessagesAudit": []
 }
