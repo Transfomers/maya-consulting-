@@ -41,13 +41,15 @@ COMPANY_WEBSITE = "https://3mservice.shop"
 # ── Schema migration helper ──────────────────────────────────────────────────
 
 def ensure_email_schema(engine=None):
-    """Safely create email_template table and add new EmailLog columns if missing."""
+    """Safely create email_template & email_notification_outbox tables and add new columns if missing."""
     eng = engine or db.engine
     try:
-        from app.models import EmailTemplate
+        from app.models import EmailNotificationOutbox, EmailTemplate
         EmailTemplate.__table__.create(bind=eng, checkfirst=True)
+        EmailNotificationOutbox.__table__.create(bind=eng, checkfirst=True)
         inspector = sa_inspect(eng)
-        if "email_log" in inspector.get_table_names():
+        tables = inspector.get_table_names()
+        if "email_log" in tables:
             existing = {c["name"] for c in inspector.get_columns("email_log")}
             alters = []
             if "email_type" not in existing:
@@ -56,6 +58,10 @@ def ensure_email_schema(engine=None):
                 alters.append("ALTER TABLE email_log ADD COLUMN provider VARCHAR(30) DEFAULT 'resend'")
             if "provider_message_id" not in existing:
                 alters.append("ALTER TABLE email_log ADD COLUMN provider_message_id VARCHAR(120)")
+            if "reference" not in existing:
+                alters.append("ALTER TABLE email_log ADD COLUMN reference VARCHAR(80)")
+            if "webhook_events_json" not in existing:
+                alters.append("ALTER TABLE email_log ADD COLUMN webhook_events_json TEXT")
             if "updated_at" not in existing:
                 alters.append("ALTER TABLE email_log ADD COLUMN updated_at DATETIME")
             if alters:
@@ -63,6 +69,11 @@ def ensure_email_schema(engine=None):
                     for stmt in alters:
                         conn.execute(sa_text(stmt))
                 logger.info("[EMAIL SCHEMA] Applied %d migration(s) to email_log", len(alters))
+        if "email_template" in tables:
+            tpl_cols = {c["name"] for c in inspector.get_columns("email_template")}
+            if "is_active" not in tpl_cols:
+                with eng.begin() as conn:
+                    conn.execute(sa_text("ALTER TABLE email_template ADD COLUMN is_active BOOLEAN DEFAULT 1 NOT NULL"))
     except Exception as exc:
         logger.error("[EMAIL SCHEMA] Migration warning: %s", exc)
 
@@ -542,31 +553,63 @@ RESEND_EVENT_STATUS_MAP = {
 
 
 def process_resend_webhook_event(payload: dict) -> dict:
-    """Update EmailLog delivery status from a verified Resend webhook event."""
+    """Update EmailLog & EmailNotificationOutbox delivery status idempotently from a verified Resend webhook."""
+    import json as _json
     event_type = str(payload.get("type") or "").strip().lower()
     data = payload.get("data") or {}
     msg_id = str(data.get("email_id") or data.get("id") or "").strip()
+    created_at_evt = str(payload.get("created_at") or datetime.utcnow().isoformat())
     new_status = RESEND_EVENT_STATUS_MAP.get(event_type)
 
     if not msg_id or not new_status:
         return {"updated": False, "reason": "ignored_event", "event": event_type}
 
-    from app.models import EmailLog
+    from app.models import EmailLog, EmailNotificationOutbox
+    updated_any = False
+
+    def _append_event(raw_json):
+        try:
+            events = _json.loads(raw_json) if raw_json else []
+            if not isinstance(events, list):
+                events = []
+        except Exception:
+            events = []
+        # Idempotency: skip if identical (type, created_at) already recorded
+        if not any(e.get("type") == event_type and e.get("at") == created_at_evt for e in events):
+            events.append({"type": event_type, "status": new_status, "at": created_at_evt})
+        return _json.dumps(events[-20:])
+
+    bounce_info = data.get("bounce") or {}
+    err_reason = bounce_info.get("message") or data.get("reason") or f"Resend event: {event_type}"
+
     log = EmailLog.query.filter_by(provider_message_id=msg_id).first()
-    if not log:
+    if log:
+        log.status = new_status
+        log.updated_at = datetime.utcnow()
+        log.webhook_events_json = _append_event(log.webhook_events_json)
+        if new_status in ("sent", "delivered") and not log.sent_at:
+            log.sent_at = datetime.utcnow()
+        if new_status in ("bounced", "failed"):
+            log.error_message = str(err_reason)[:1000]
+        updated_any = True
+
+    outbox = EmailNotificationOutbox.query.filter_by(provider_message_id=msg_id).first()
+    if outbox:
+        outbox.status = new_status
+        outbox.updated_at = datetime.utcnow()
+        outbox.webhook_events_json = _append_event(outbox.webhook_events_json)
+        if new_status in ("sent", "delivered") and not outbox.sent_at:
+            outbox.sent_at = datetime.utcnow()
+        if new_status in ("bounced", "failed"):
+            outbox.last_error = str(err_reason)[:1000]
+        updated_any = True
+
+    if not updated_any:
         return {"updated": False, "reason": "message_id_not_found", "message_id": msg_id}
 
-    log.status = new_status
-    log.updated_at = datetime.utcnow()
-    if new_status in ("sent", "delivered") and not log.sent_at:
-        log.sent_at = datetime.utcnow()
-    if new_status in ("bounced", "failed"):
-        bounce_info = data.get("bounce") or {}
-        reason = bounce_info.get("message") or data.get("reason") or f"Resend event: {event_type}"
-        log.error_message = str(reason)[:1000]
     db.session.commit()
-    logger.info("[RESEND WEBHOOK] Updated EmailLog #%s (%s) -> %s", log.id, msg_id, new_status)
-    return {"updated": True, "log_id": log.id, "status": new_status}
+    logger.info("[RESEND WEBHOOK] Updated message_id=%s -> %s", msg_id, new_status)
+    return {"updated": True, "message_id": msg_id, "status": new_status}
 
 
 # ── Transport implementations ────────────────────────────────────────────────

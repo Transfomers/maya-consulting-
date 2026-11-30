@@ -495,6 +495,21 @@ def create():
     db.session.add(inv)
     db.session.commit()
     log_audit('INVOICE_CREATED', 'Invoice', inv.id, f"Facture {inv.reference} créée ({_format_money(inv.total_amount, inv.currency)})")
+    inv_email = getattr(inv, 'client_email', None) or (inv.client.email if getattr(inv, 'client', None) else None)
+    if inv_email:
+        from app.services.notification_engine import emit_notification
+        emit_notification(
+            'invoice_generated',
+            inv_email,
+            {
+                'name': getattr(inv, 'client_name', None) or (inv.client.real_name if getattr(inv, 'client', None) else 'Client VIP'),
+                'reference': inv.reference,
+                'amount': _format_money(inv.total_amount, inv.currency),
+                'date': inv.due_date.strftime('%d/%m/%Y') if inv.due_date else '',
+            },
+            reference=inv.reference,
+            idempotency_key=f"invoice:{inv.id}:created",
+        )
     flash(f"Facture {inv.reference} créée avec succès.", 'success')
     return redirect(url_for('invoices.detail', invoice_id=inv.id))
 
@@ -575,6 +590,24 @@ def update_status(invoice_id):
 
     db.session.commit()
     log_audit('INVOICE_STATUS_UPDATED', 'Invoice', inv.id, f"Statut {inv.reference} → {inv.status}")
+    inv_email = getattr(inv, 'client_email', None) or (inv.client.email if getattr(inv, 'client', None) else None)
+    if inv_email and inv.status in ('paid', 'partially_paid', 'refunded'):
+        from app.services.notification_engine import emit_notification
+        ev_map = {'paid': 'payment_successful', 'partially_paid': 'payment_partial', 'refunded': 'payment_refunded'}
+        balance = max(0.0, float(inv.total_amount or 0) - float(inv.amount_paid or 0))
+        emit_notification(
+            ev_map[inv.status],
+            inv_email,
+            {
+                'name': getattr(inv, 'client_name', None) or 'Client VIP',
+                'reference': inv.reference,
+                'amount': _format_money(inv.amount_paid or inv.total_amount, inv.currency),
+                'balance': _format_money(balance, inv.currency) if balance > 0 else '0 FCFA',
+                'status': STATUS_LABELS.get(inv.status, (inv.status,))[0] if isinstance(STATUS_LABELS.get(inv.status), tuple) else inv.status,
+            },
+            reference=inv.reference,
+            idempotency_key=f"invoice:{inv.id}:status:{inv.status}:{int(inv.amount_paid or 0)}",
+        )
     flash(f"Statut de la facture {inv.reference} mis à jour.", 'success')
     return redirect(request.referrer or url_for('invoices.detail', invoice_id=inv.id))
 

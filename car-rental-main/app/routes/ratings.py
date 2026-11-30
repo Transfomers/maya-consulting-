@@ -202,6 +202,20 @@ def reply(rid):
         r.status = new_status
         r.resolved_at = datetime.utcnow() if new_status == 'resolved' else None
     db.session.commit()
+    r_email = getattr(r, 'client_email', None) or (r.user.email if getattr(r, 'user', None) else None)
+    if r_email:
+        from app.services.notification_engine import emit_notification
+        emit_notification(
+            'review_admin_response',
+            r_email,
+            {
+                'name': r.client_name or 'Client VIP',
+                'reference': f"AVIS-{r.id}",
+                'message_excerpt': text[:400],
+            },
+            reference=f"AVIS-{r.id}",
+            idempotency_key=f"rating:{r.id}:reply:{int(r.replied_at.timestamp())}",
+        )
     log_audit('RATING_REPLIED', 'ExperienceRating', r.id, f'Réponse à l’avis {r.rating}/5 de {r.client_name}')
     flash(f'Réponse envoyée à {r.client_name} : elle s’affiche dans son espace client.', 'success')
     return _back()

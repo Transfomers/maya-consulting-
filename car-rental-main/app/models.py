@@ -1189,8 +1189,10 @@ class EmailLog(db.Model):
     subject = db.Column(db.String(200), nullable=False)
     provider = db.Column(db.String(30), nullable=True, default='resend')
     provider_message_id = db.Column(db.String(120), nullable=True, index=True)
+    reference = db.Column(db.String(80), nullable=True, index=True)
     status = db.Column(db.String(20), default='pending') # queued, sent, delivered, bounced, failed
     error_message = db.Column(db.Text, nullable=True)
+    webhook_events_json = db.Column(db.Text, nullable=True)
     sent_at = db.Column(db.DateTime, nullable=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -1208,6 +1210,7 @@ class EmailTemplate(db.Model):
     subject = db.Column(db.String(255), nullable=False)
     body_html = db.Column(db.Text, nullable=False)
     body_text = db.Column(db.Text, nullable=True)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
     updated_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -1218,6 +1221,35 @@ class EmailTemplate(db.Model):
 
     def __repr__(self):
         return f'<EmailTemplate {self.slug} ({self.lang})>'
+
+
+class EmailNotificationOutbox(db.Model):
+    __tablename__ = 'email_notification_outbox'
+    id = db.Column(db.Integer, primary_key=True)
+    idempotency_key = db.Column(db.String(160), unique=True, nullable=False, index=True)
+    event_type = db.Column(db.String(80), nullable=False, index=True)
+    category = db.Column(db.String(40), nullable=False, default='transactional')
+    recipient_email = db.Column(db.String(160), nullable=False, index=True)
+    recipient_name = db.Column(db.String(120), nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    reference = db.Column(db.String(80), nullable=True, index=True)
+    lang = db.Column(db.String(5), nullable=False, default='fr')
+    subject = db.Column(db.String(255), nullable=False)
+    html_content = db.Column(db.Text, nullable=False)
+    text_content = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='pending', index=True)  # pending, sent, delivered, bounced, failed, suppressed
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    max_attempts = db.Column(db.Integer, nullable=False, default=3)
+    provider_message_id = db.Column(db.String(120), nullable=True, index=True)
+    last_error = db.Column(db.Text, nullable=True)
+    webhook_events_json = db.Column(db.Text, nullable=True)
+    next_retry_at = db.Column(db.DateTime, nullable=True)
+    sent_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f'<EmailNotificationOutbox {self.id} {self.event_type} -> {self.recipient_email} ({self.status})>'
 
 class TicketQRCode(db.Model):
     id = db.Column(db.Integer, primary_key=True)

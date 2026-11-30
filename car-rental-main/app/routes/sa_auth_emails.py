@@ -17,7 +17,6 @@ from sqlalchemy import or_
 
 from app import db
 from app.models import EmailLog, EmailTemplate, User
-from app.routes.sa_admins import EMAIL_RE, MODULES, _send_setup_email, _staff_query, issue_setup_link
 from app.routes.superadmin import _check_csrf, _paginate, superadmin_bp
 from app.services.activity import record
 from app.services.identity import get_setting, set_setting
@@ -115,7 +114,7 @@ def auth_emails():
             pass
 
     q = q.order_by(EmailLog.created_at.desc())
-    activity_rows, activity_pg = _paginate(q, per=25)
+    activity_rows, activity_pg = _paginate(q, 25)
 
     email_stats = {
         "total": EmailLog.query.count(),
@@ -126,6 +125,7 @@ def auth_emails():
     }
 
     # D. Administrator Invitations
+    from app.routes.sa_admins import MODULES, _staff_query
     staff_users = _staff_query().order_by(User.created_at.desc()).all()
     now_utc = datetime.utcnow()
     invitations = []
@@ -183,6 +183,7 @@ def auth_emails():
 @super_admin_only
 def auth_emails_send_test():
     _check_csrf()
+    from app.routes.sa_admins import EMAIL_RE
     to_email = (request.form.get("test_email") or current_user.email or "").strip().lower()
     lang = "en" if (request.form.get("lang") or "fr").strip().lower() == "en" else "fr"
     if not EMAIL_RE.match(to_email):
@@ -298,6 +299,7 @@ def auth_emails_template_preview():
 @super_admin_only
 def auth_emails_template_test():
     _check_csrf()
+    from app.routes.sa_admins import EMAIL_RE
     slug = (request.form.get("slug") or "").strip()
     lang = "en" if (request.form.get("lang") or "fr").strip().lower() == "en" else "fr"
     to_email = (request.form.get("test_email") or current_user.email or "").strip().lower()
@@ -327,6 +329,7 @@ def auth_emails_template_test():
 @super_admin_only
 def auth_emails_invite_create():
     _check_csrf()
+    from app.routes.sa_admins import EMAIL_RE, MODULES, _send_setup_email, issue_setup_link
     real_name = (request.form.get("real_name") or "").strip()[:120]
     email = (request.form.get("email") or "").strip().lower()[:120]
     phone = (request.form.get("phone") or "").strip()[:30]
@@ -390,6 +393,7 @@ def auth_emails_invite_create():
 @super_admin_only
 def auth_emails_invite_resend(uid):
     _check_csrf()
+    from app.routes.sa_admins import _send_setup_email, issue_setup_link
     user = db.get_or_404(User, uid)
     if user.role == "client" or user.id == current_user.id:
         flash("Action non autorisée sur ce compte.", "danger")
@@ -496,3 +500,139 @@ def api_email_activity():
             for r in rows
         ]
     })
+
+
+# ── Super Admin → Communication → Email Notifications ────────────────────────
+
+@superadmin_bp.route("/superadmin/communication/email-notifications", methods=["GET"])
+@login_required
+@super_admin_only
+def email_notifications():
+    from app.models import EmailNotificationOutbox
+    from app.services.notification_engine import EVENT_CATALOG
+
+    f_client = (request.args.get("client") or "").strip()
+    f_type = (request.args.get("event_type") or "").strip()
+    f_status = (request.args.get("status") or "").strip()
+    f_ref = (request.args.get("reference") or "").strip()
+    f_from = (request.args.get("date_from") or "").strip()
+    f_to = (request.args.get("date_to") or "").strip()
+
+    q = EmailNotificationOutbox.query
+    if f_client:
+        like = f"%{f_client}%"
+        q = q.filter(or_(EmailNotificationOutbox.recipient_email.ilike(like), EmailNotificationOutbox.recipient_name.ilike(like)))
+    if f_type:
+        q = q.filter(EmailNotificationOutbox.event_type == f_type)
+    if f_status:
+        q = q.filter(EmailNotificationOutbox.status == f_status)
+    if f_ref:
+        q = q.filter(EmailNotificationOutbox.reference.ilike(f"%{f_ref}%"))
+    if f_from:
+        try:
+            q = q.filter(EmailNotificationOutbox.created_at >= datetime.strptime(f_from, "%Y-%m-%d"))
+        except ValueError:
+            pass
+    if f_to:
+        try:
+            q = q.filter(EmailNotificationOutbox.created_at < datetime.strptime(f_to, "%Y-%m-%d") + timedelta(days=1))
+        except ValueError:
+            pass
+
+    rows, pg = _paginate(q.order_by(EmailNotificationOutbox.created_at.desc()), 25)
+
+    total = EmailNotificationOutbox.query.count()
+    sent = EmailNotificationOutbox.query.filter_by(status="sent").count()
+    delivered = EmailNotificationOutbox.query.filter_by(status="delivered").count()
+    bounced = EmailNotificationOutbox.query.filter_by(status="bounced").count()
+    failed = EmailNotificationOutbox.query.filter_by(status="failed").count()
+    pending = EmailNotificationOutbox.query.filter_by(status="pending").count()
+    denom = max(1, sent + delivered + bounced + failed)
+    delivery_rate = round(((sent + delivered) / denom) * 100, 1) if (sent + delivered + bounced + failed) else 100.0
+
+    overview = {
+        "total": total,
+        "sent": sent,
+        "delivered": delivered,
+        "bounced": bounced,
+        "failed": failed,
+        "pending": pending,
+        "delivery_rate": delivery_rate,
+    }
+    return render_template(
+        "superadmin/email_notifications.html",
+        overview=overview,
+        rows=rows,
+        pg=pg,
+        event_catalog=EVENT_CATALOG,
+        status_badges=STATUS_BADGES,
+        filters={
+            "client": f_client,
+            "event_type": f_type,
+            "status": f_status,
+            "reference": f_ref,
+            "date_from": f_from,
+            "date_to": f_to,
+        },
+    )
+
+
+@superadmin_bp.route("/superadmin/communication/email-notifications/<int:oid>/detail", methods=["GET"])
+@login_required
+@super_admin_only
+def email_notification_detail(oid):
+    from app.models import EmailNotificationOutbox
+    row = db.get_or_404(EmailNotificationOutbox, oid)
+    events = []
+    if row.webhook_events_json:
+        try:
+            events = json.loads(row.webhook_events_json)
+        except Exception:
+            events = []
+    return jsonify({
+        "id": row.id,
+        "recipient_email": row.recipient_email,
+        "recipient_name": row.recipient_name,
+        "event_type": row.event_type,
+        "reference": row.reference,
+        "subject": row.subject,
+        "status": row.status,
+        "attempts": row.attempts,
+        "provider_message_id": row.provider_message_id,
+        "last_error": row.last_error,
+        "html_content": row.html_content,
+        "webhook_events": events,
+        "created_at": row.created_at.strftime("%d/%m/%Y %H:%M") if row.created_at else "",
+    })
+
+
+@superadmin_bp.route("/superadmin/communication/email-notifications/<int:oid>/retry", methods=["POST"])
+@login_required
+@super_admin_only
+def email_notification_retry(oid):
+    _check_csrf()
+    from app.services.notification_engine import retry_outbox_item
+    res = retry_outbox_item(oid)
+    record("EMAIL_NOTIFICATION_RETRIED", "settings", "EmailNotificationOutbox", oid, meta=res, commit=True)
+    if res.get("ok"):
+        flash(f"Notification #{oid} renvoyée avec succès (ID Resend : {res.get('provider_message_id') or 'ok'}).", "success")
+    else:
+        flash(f"Renvoi impossible : {res.get('error')}", "danger")
+    return redirect(url_for("superadmin.email_notifications"))
+
+
+@superadmin_bp.route("/superadmin/communication/email-notifications/run-reminders", methods=["POST"])
+@login_required
+@super_admin_only
+def email_notifications_run_reminders():
+    _check_csrf()
+    from app.services.reminder_scheduler import run_scheduled_reminders
+    summary = run_scheduled_reminders()
+    record("EMAIL_REMINDERS_TRIGGERED", "settings", meta=summary, commit=True)
+    flash(
+        f"Cycle de rappels exécuté ({summary['ran_at_wat']}) — "
+        f"Véhicules: {summary['vehicle_pickups']}, Check-in: {summary['apartment_checkins']}, "
+        f"Factures: {summary['outstanding_payments']}, Contrats: {summary['contract_expiries']}.",
+        "success",
+    )
+    return redirect(url_for("superadmin.email_notifications"))

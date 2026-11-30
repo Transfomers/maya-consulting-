@@ -13,6 +13,42 @@ const PORT = process.env.PORT || 5001;
 // URL interne du backend Flask (en Docker : nom du service, ex. http://flask:5002)
 const FLASK_URL = new URL(process.env.FLASK_INTERNAL_URL || "http://127.0.0.1:5002");
 
+// Émet un événement métier vers le moteur de notifications e-mail centralisé (Flask outbox + Resend).
+// Non bloquant : un échec d'envoi ne compromet jamais la réservation ou le paiement déjà enregistré.
+function emitBusinessNotificationEvent(payload) {
+  try {
+    if (!payload || !payload.email || !payload.event_type) return;
+    const http = require(FLASK_URL.protocol === "https:" ? "https" : "http");
+    const body = JSON.stringify(payload);
+    const headers = { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) };
+    if (process.env.INTERNAL_API_TOKEN) headers["X-Internal-Token"] = process.env.INTERNAL_API_TOKEN;
+    const r = http.request(
+      { hostname: FLASK_URL.hostname, port: FLASK_URL.port || (FLASK_URL.protocol === "https:" ? 443 : 80), path: "/api/internal/notify-event", method: "POST", headers, timeout: 5000 },
+      (resp) => resp.resume()
+    );
+    r.on("error", (err) => console.error(`[notify-event] Flask injoignable: ${err.message}`));
+    r.on("timeout", () => r.destroy());
+    r.write(body);
+    r.end();
+  } catch (e) {
+    console.error("[notify-event]", e.message);
+  }
+}
+
+function getClientNotificationPrefs(db, email) {
+  const lower = String(email || "").trim().toLowerCase();
+  const c = (db.customers || []).find((x) => String(x.email || "").trim().toLowerCase() === lower);
+  if (!c) return null;
+  return {
+    bookingUpdates: c.notifications?.bookingUpdates !== false,
+    paymentNotifications: c.notifications?.paymentNotifications !== false,
+    serviceReminders: c.notifications?.serviceReminders !== false,
+    promoOffers: c.notifications?.promoOffers !== false,
+    marketingConsent: c.notifications?.marketingConsent !== false,
+    unsubscribedMarketing: Boolean(c.notifications?.unsubscribedMarketing),
+  };
+}
+
 // Notifie l'admin (Flask) de chaque message envoyé par un client. Échec = journalisé, jamais bloquant.
 function notifyAdminOfClientMessage(payload) {
   try {
@@ -612,6 +648,24 @@ app.post("/api/apartments/:id/book", (req, res) => {
     // ignore optional mirror error
   }
 
+  if (guestEmail) {
+    emitBusinessNotificationEvent({
+      event_type: "apartment_request_received",
+      email: guestEmail,
+      reference: ref,
+      idempotency_key: `apt_req:${ref}`,
+      preferences: getClientNotificationPrefs(db, guestEmail),
+      data: {
+        name: guestName,
+        reference: ref,
+        apartment: apt.title || apt.name || apt.id,
+        pickup_date: checkIn,
+        return_date: checkOut,
+        amount: `${Number(totalAmount || 0).toLocaleString("fr-FR")} FCFA`,
+      },
+    });
+  }
+
   return res.status(201).json({ ok: true, bookingRef: ref, nights, totalAmount, chatId: thread.id });
 });
 
@@ -981,6 +1035,25 @@ app.post("/api/bookings", (req, res) => {
 
   // Log activity
   logActivity("NOUVELLE_RÉSERVATION", `Réservation ${refCode} créée pour ${clientName} (${newBooking.carName})`, "Site Web");
+
+  if (newBooking.clientEmail) {
+    emitBusinessNotificationEvent({
+      event_type: "booking_request_received",
+      email: newBooking.clientEmail,
+      reference: refCode,
+      idempotency_key: `booking_req:${newBooking.id}`,
+      preferences: getClientNotificationPrefs(db, newBooking.clientEmail),
+      data: {
+        name: clientName,
+        reference: refCode,
+        vehicle: newBooking.carName,
+        pickup_date: newBooking.pickTime,
+        return_date: newBooking.dropTime,
+        location: newBooking.pickUp || "",
+        amount: `${Number(totalPrice || 0).toLocaleString("fr-FR")} FCFA`,
+      },
+    });
+  }
 
   res.status(201).json(newBooking);
 });
@@ -3593,6 +3666,93 @@ app.post("/api/client/auth/change-password", async (req, res) => {
   });
 });
 
+// Client Notification Preferences (GET & PUT) + Marketing Unsubscribe (GET)
+app.get("/api/client/notification-preferences", (req, res) => {
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: "Authentification requise." });
+  const db = readDb();
+  const h = sha256Hex(token);
+  const sess = (db.clientSessions || []).find((s) => s.tokenHash === h && s.expiresAtMs > Date.now());
+  if (!sess) return res.status(401).json({ error: "Session expirée ou invalide." });
+  const customer = (db.customers || []).find(
+    (c) => c.accountNumber === sess.accountNumber || c.id === sess.customerId
+  );
+  if (!customer) return res.status(404).json({ error: "Compte introuvable." });
+  res.json({
+    success: true,
+    preferences: {
+      bookingUpdates: customer.notifications?.bookingUpdates !== false,
+      paymentNotifications: customer.notifications?.paymentNotifications !== false,
+      serviceReminders: customer.notifications?.serviceReminders !== false,
+      promoOffers: customer.notifications?.promoOffers !== false,
+      marketingConsent: customer.notifications?.marketingConsent !== false,
+      unsubscribedMarketing: Boolean(customer.notifications?.unsubscribedMarketing),
+    },
+  });
+});
+
+app.put("/api/client/notification-preferences", (req, res) => {
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: "Authentification requise." });
+  const db = readDb();
+  const h = sha256Hex(token);
+  const sess = (db.clientSessions || []).find((s) => s.tokenHash === h && s.expiresAtMs > Date.now());
+  if (!sess) return res.status(401).json({ error: "Session expirée ou invalide." });
+  const customer = (db.customers || []).find(
+    (c) => c.accountNumber === sess.accountNumber || c.id === sess.customerId
+  );
+  if (!customer) return res.status(404).json({ error: "Compte introuvable." });
+  const b = req.body || {};
+  customer.notifications = {
+    ...(customer.notifications || {}),
+    bookingUpdates: b.bookingUpdates !== false,
+    paymentNotifications: b.paymentNotifications !== false,
+    serviceReminders: b.serviceReminders !== false,
+    promoOffers: Boolean(b.promoOffers),
+    marketingConsent: Boolean(b.marketingConsent),
+    unsubscribedMarketing: !Boolean(b.marketingConsent),
+  };
+  customer.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, preferences: customer.notifications });
+});
+
+app.get("/api/client/unsubscribe", (req, res) => {
+  const token = String(req.query.token || "").trim();
+  if (!token || !token.includes(".")) {
+    return res.status(400).send("<h3>Lien de désinscription invalide.</h3>");
+  }
+  const idx = token.lastIndexOf(".");
+  const b64Email = token.slice(0, idx);
+  const sig = token.slice(idx + 1);
+  let email = "";
+  try {
+    email = Buffer.from(b64Email.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8").trim().toLowerCase();
+  } catch (_) {
+    return res.status(400).send("<h3>Lien de désinscription invalide.</h3>");
+  }
+  const secret = process.env.SECRET_KEY || "3m-services-unsub-secret";
+  const expected = crypto.createHmac("sha256", secret).update(email).digest("hex").slice(0, 32);
+  if (sig !== expected) {
+    return res.status(403).send("<h3>Signature de désinscription invalide.</h3>");
+  }
+  const db = readDb();
+  (db.customers || []).forEach((c) => {
+    if (String(c.email || "").trim().toLowerCase() === email) {
+      c.notifications = {
+        ...(c.notifications || {}),
+        promoOffers: false,
+        marketingConsent: false,
+        unsubscribedMarketing: true,
+      };
+    }
+  });
+  writeDb(db);
+  res.send(
+    `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Désinscription – 3M SERVICES</title></head><body style="font-family:sans-serif;max-width:520px;margin:60px auto;padding:24px;text-align:center;"><h2>Désinscription confirmée</h2><p>L'adresse <strong>${email}</strong> ne recevra plus d'e-mails promotionnels ou marketing de 3M SERVICES.</p><p style="color:#666;font-size:13px;">Les e-mails de sécurité et de confirmation de réservation/paiement restent actifs.</p><a href="https://3mservice.shop">Retourner sur 3mservice.shop</a></body></html>`
+  );
+});
+
 // Public client profile sync (create / update personal info + avatar + notification prefs across customers, existing chats & bookings)
 app.post("/api/clients/sync-profile", (req, res) => {
   const body = req.body || {};
@@ -3825,6 +3985,24 @@ app.post("/api/chats/:clientId/messages", (req, res) => {
       threadId: thread.id || cleanId,
       accountNumber: thread.clientId || rawId
     });
+  } else {
+    // Admin replied to client -> emit automated email notification
+    const thread = db.chats[findChatIndex(db, rawId).index] || {};
+    if (thread.clientEmail && newMsg.text) {
+      emitBusinessNotificationEvent({
+        event_type: "support_admin_response",
+        email: thread.clientEmail,
+        reference: thread.id || cleanId,
+        idempotency_key: `chat_admin_reply:${newMsg.id}`,
+        preferences: getClientNotificationPrefs(db, thread.clientEmail),
+        data: {
+          name: thread.clientName || "Client VIP",
+          reference: thread.id || cleanId,
+          message_excerpt: String(newMsg.text).slice(0, 350),
+          action_url: "https://3mservice.shop/chat",
+        },
+      });
+    }
   }
   res.status(201).json({ success: true, message: newMsg });
 });

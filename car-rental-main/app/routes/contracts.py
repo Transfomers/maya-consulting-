@@ -812,6 +812,21 @@ def terminate(contract_id):
         contract.termination_reason = reason[:1000]
         _notify(contract, f'Contrat {contract.reference} résilié', f'« {contract.subject} » — motif : {reason[:200]}', 'warning')
         db.session.commit()
+        c_email = getattr(contract.client, 'email', None) if getattr(contract, 'client', None) else None
+        if c_email:
+            from app.services.notification_engine import emit_notification
+            emit_notification(
+                'contract_terminated',
+                c_email,
+                {
+                    'name': getattr(contract.client, 'real_name', None) or contract.client.username,
+                    'reference': contract.reference,
+                    'change_summary': reason[:200],
+                },
+                user_id=contract.client_id,
+                reference=contract.reference,
+                idempotency_key=f"contract:{contract.id}:terminated",
+            )
         log_audit('CONTRACT_TERMINATED', 'Contract', contract.id,
                   f'{contract.reference} : {STATUS_LABELS[previous][0]} → Résilié · motif : {reason[:200]}')
         flash('Contrat résilié.', 'success')
@@ -913,6 +928,23 @@ def add_payment(contract_id):
             msg_paid if (is_deposit or contract.balance > 0) else f'{msg_paid} — Contrat intégralement soldé.',
             'success' if contract.balance == 0 else 'info')
     db.session.commit()
+    c_email = getattr(contract.client, 'email', None) if getattr(contract, 'client', None) else None
+    if c_email:
+        from app.services.notification_engine import emit_notification
+        emit_notification(
+            'payment_successful' if contract.balance <= 0 else 'payment_partial',
+            c_email,
+            {
+                'name': getattr(contract.client, 'real_name', None) or contract.client.username,
+                'reference': p.reference or contract.reference,
+                'amount': f"{int(amount):,} FCFA",
+                'balance': f"{int(max(0, contract.balance)):,} FCFA",
+                'method': METHOD_LABELS.get(method, method),
+            },
+            user_id=contract.client_id,
+            reference=contract.reference,
+            idempotency_key=f"contract_payment:{p.id}:recorded",
+        )
     log_audit('CONTRACT_PAYMENT', 'Contract', contract.id, msg_paid)
     flash(f'{kind} enregistré. Reste à payer : {contract.balance:,.0f} FCFA.'.replace(',', ' '), 'success')
     return back

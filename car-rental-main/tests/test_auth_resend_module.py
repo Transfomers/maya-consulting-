@@ -41,10 +41,11 @@ class AuthResendModuleTestCase(unittest.TestCase):
         self.ctx.pop()
 
     def _login_as(self, user):
+        from app.utils.security import _SESSION_KEY
         with self.client.session_transaction() as sess:
             sess["_user_id"] = str(user.id)
             sess["_fresh"] = True
-            sess["csrf_token"] = "test-csrf-token"
+            sess[_SESSION_KEY] = "test-csrf-token"
 
     def test_unauthorized_admin_cannot_access_superadmin_auth_emails(self):
         self._login_as(self.staff)

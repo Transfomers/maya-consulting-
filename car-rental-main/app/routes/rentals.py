@@ -127,6 +127,20 @@ def update_status(rid):
         record('RESERVATION_CANCELLED' if new == 'cancelled' else 'RESERVATION_UPDATED', 'reservation',
                'RentalRequest', r.id, r.reference, meta={'avant': old, 'apres': new}, commit=False)
         db.session.commit()
+        if new in ('confirmed', 'cancelled') and getattr(r, 'customer_email', None):
+            from app.services.notification_engine import emit_notification
+            emit_notification(
+                'booking_confirmed' if new == 'confirmed' else 'booking_cancelled',
+                r.customer_email,
+                {
+                    'name': r.customer_name or 'Client VIP',
+                    'reference': r.reference,
+                    'status': r.status_label,
+                    'amount': f"{int(r.estimated_price or 0):,} FCFA" if r.estimated_price else '',
+                },
+                reference=r.reference,
+                idempotency_key=f"rental:{r.id}:status:{new}:{int(r.updated_at.timestamp())}",
+            )
         flash(f'Demande {r.reference} : {r.status_label}.', 'success')
     return redirect(url_for('rentals.detail', rid=rid))
 

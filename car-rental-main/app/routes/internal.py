@@ -91,9 +91,9 @@ def internal_email_log():
 
 @internal_bp.route('/api/webhooks/resend', methods=['POST'])
 def resend_webhook():
-    """Webhook Resend (vérifié par signature Svix HMAC-SHA256) mettant à jour EmailLog."""
+    """Webhook Resend (vérifié par signature Svix HMAC-SHA256) mettant à jour EmailLog & Outbox."""
     from app.services.email_service import verify_resend_webhook_signature, process_resend_webhook_event
-    raw_body = request.get_data(cache=False)
+    raw_body = request.get_data(cache=True)
     valid, reason = verify_resend_webhook_signature(raw_body, request.headers)
     if not valid:
         current_app.logger.warning('[RESEND WEBHOOK] Rejected: %s', reason)
@@ -101,3 +101,24 @@ def resend_webhook():
     payload = request.get_json(silent=True) or {}
     result = process_resend_webhook_event(payload)
     return jsonify({'success': True, **result}), 200
+
+
+@internal_bp.route('/api/internal/notify-event', methods=['POST'])
+def internal_notify_event():
+    """Point d'entrée interne appelé par l'API Express pour émettre un événement métier vers le moteur Resend."""
+    if not _authorized():
+        return jsonify({'error': 'Non autorisé'}), 403
+    data = request.get_json(silent=True) or {}
+    from app.services.notification_engine import emit_notification
+    result = emit_notification(
+        event_type=data.get('event_type', ''),
+        recipient_email=data.get('email', ''),
+        data=data.get('data') or {},
+        user_id=data.get('user_id'),
+        reference=data.get('reference'),
+        lang=data.get('lang', 'fr'),
+        idempotency_key=data.get('idempotency_key'),
+        category=data.get('category'),
+        preferences=data.get('preferences'),
+    )
+    return jsonify(result), 200

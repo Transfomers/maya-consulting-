@@ -1,0 +1,168 @@
+{% extends "superadmin/_layout.html" %}
+{% block title %}Notifications E-mail — Super Admin 3M SERVICES{% endblock %}
+{% block header_title %}Communication → Notifications E-mail{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Notifications E-mail Automatisées (Resend)</h1>
+    <p class="text-muted small mb-0">Super Admin → Communication → Notifications E-mail · File transactionnelle idempotente, rappels planifiés &amp; webhooks Resend</p>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('superadmin.email_notifications_run_reminders') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-clock-history me-1"></i> Exécuter les rappels &amp; reprises
+      </button>
+    </form>
+    <a href="{{ url_for('superadmin.auth_emails', tab='provider') }}" class="btn btn-sm btn-danger">
+      <i class="bi bi-send me-1"></i> Tester / Configurer Resend
+    </a>
+  </div>
+</div>
+
+<!-- A. OVERVIEW KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-2"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Total</div><div class="h4 fw-bold mb-0">{{ overview.total }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Envoyés</div><div class="h4 fw-bold text-primary mb-0">{{ overview.sent }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Délivrés</div><div class="h4 fw-bold text-success mb-0">{{ overview.delivered }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Rebondis</div><div class="h4 fw-bold text-warning mb-0">{{ overview.bounced }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Échoués</div><div class="h4 fw-bold text-danger mb-0">{{ overview.failed }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Taux livraison</div><div class="h4 fw-bold text-success mb-0">{{ overview.delivery_rate }}%</div></div></div>
+</div>
+
+<!-- C. FILTERS -->
+<form method="get" action="{{ url_for('superadmin.email_notifications') }}" class="card border-0 shadow-sm p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Client / E-mail</label>
+      <input type="text" name="client" class="form-control form-control-sm" value="{{ filters.client }}" placeholder="Nom ou e-mail">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Événement</label>
+      <select name="event_type" class="form-select form-select-sm">
+        <option value="">Tous</option>
+        {% for ev_key in event_catalog.keys() %}
+          <option value="{{ ev_key }}" {% if filters.event_type == ev_key %}selected{% endif %}>{{ ev_key }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Statut</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">Tous</option>
+        <option value="pending" {% if filters.status == 'pending' %}selected{% endif %}>En attente</option>
+        <option value="sent" {% if filters.status == 'sent' %}selected{% endif %}>Envoyé</option>
+        <option value="delivered" {% if filters.status == 'delivered' %}selected{% endif %}>Délivré</option>
+        <option value="bounced" {% if filters.status == 'bounced' %}selected{% endif %}>Rebondi</option>
+        <option value="failed" {% if filters.status == 'failed' %}selected{% endif %}>Échoué</option>
+        <option value="suppressed" {% if filters.status == 'suppressed' %}selected{% endif %}>Supprimé (préf.)</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Référence</label>
+      <input type="text" name="reference" class="form-control form-control-sm" value="{{ filters.reference }}" placeholder="3M- / INV- / CTR-">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Du / Au</label>
+      <div class="d-flex gap-1">
+        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ filters.date_from }}">
+        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ filters.date_to }}">
+      </div>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-danger flex-grow-1">Filtrer</button>
+      <a href="{{ url_for('superadmin.email_notifications') }}" class="btn btn-sm btn-outline-secondary">×</a>
+    </div>
+  </div>
+</form>
+
+<!-- B. EMAIL HISTORY TABLE -->
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Client / Destinataire</th>
+          <th>Événement</th>
+          <th>Référence</th>
+          <th>Objet</th>
+          <th>ID Resend</th>
+          <th>Statut</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% set st_label, st_color = status_badges.get(row.status, (row.status, 'secondary')) %}
+          <tr>
+            <td class="text-nowrap">{{ row.created_at.strftime('%d/%m/%Y %H:%M') if row.created_at else '—' }}</td>
+            <td>
+              <div class="fw-semibold">{{ row.recipient_name or 'Client VIP' }}</div>
+              <div class="text-muted">{{ row.recipient_email }}</div>
+            </td>
+            <td><span class="badge bg-light text-dark border">{{ row.event_type }}</span></td>
+            <td>{% if row.reference %}<code>{{ row.reference }}</code>{% else %}—{% endif %}</td>
+            <td>{{ row.subject }}</td>
+            <td>{% if row.provider_message_id %}<code class="small">{{ row.provider_message_id[:18] }}…</code>{% else %}—{% endif %}</td>
+            <td>
+              <span class="badge bg-{{ st_color }}">{{ st_label }}</span>
+              {% if row.last_error %}<div class="text-danger small">{{ row.last_error[:60] }}</div>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-xs btn-outline-secondary" onclick="openNotifDetail({{ row.id }})">
+                <i class="bi bi-eye"></i> Détails
+              </button>
+              {% if row.status in ('failed', 'bounced', 'pending') %}
+              <form method="post" action="{{ url_for('superadmin.email_notification_retry', oid=row.id) }}" class="d-inline ms-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-xs btn-outline-danger">Réessayer</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-4">Aucune notification e-mail enregistrée pour ces filtres.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Detail & Delivery Events Modal -->
+<div class="modal fade" id="notifDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="ndSubject">Détails de la notification</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <div class="small mb-3" id="ndMeta"></div>
+        <div class="mb-3" id="ndEvents"></div>
+        <iframe id="ndFrame" title="Aperçu e-mail" style="width:100%;height:380px;border:1px solid #e5e7eb;border-radius:8px;"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function openNotifDetail(oid) {
+  const res = await fetch('/superadmin/communication/email-notifications/' + oid + '/detail');
+  const d = await res.json();
+  document.getElementById('ndSubject').textContent = d.subject || 'Notification #' + oid;
+  document.getElementById('ndMeta').innerHTML =
+    '<strong>Destinataire :</strong> ' + (d.recipient_email || '') +
+    ' · <strong>Référence :</strong> ' + (d.reference || '—') +
+    ' · <strong>ID Resend :</strong> <code>' + (d.provider_message_id || '—') + '</code>' +
+    (d.last_error ? '<div class="text-danger mt-1"><strong>Erreur :</strong> ' + d.last_error + '</div>' : '');
+  const evs = Array.isArray(d.webhook_events) ? d.webhook_events : [];
+  document.getElementById('ndEvents').innerHTML = evs.length
+    ? '<div class="small fw-semibold mb-1">Événements Resend :</div>' + evs.map(e => '<span class="badge bg-secondary me-1">' + e.type + ' (' + e.at + ')</span>').join('')
+    : '<div class="small text-muted">Aucun événement webhook Resend reçu pour cet e-mail.</div>';
+  document.getElementById('ndFrame').srcdoc = d.html_content || '';
+  new bootstrap.Modal(document.getElementById('notifDetailModal')).show();
+}
+</script>
+{% endblock %}

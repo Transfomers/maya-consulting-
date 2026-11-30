@@ -331,6 +331,12 @@ def create_app():
         except Exception as e:
             logger.error(f"Database connection check failed: {e}")
 
+    try:
+        from app.services.reminder_scheduler import start_background_scheduler
+        start_background_scheduler(app)
+    except Exception as e:
+        logger.warning(f"Background reminder scheduler not started: {e}")
+
     logger.info("Application factory initialized successfully.")
     return app
 

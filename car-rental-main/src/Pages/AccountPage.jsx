@@ -23,6 +23,7 @@ import {
 import "../styles/AccountPage.css";
 import "../styles/AuthPage.css";
 import ExperienceRatingCard from "../components/ExperienceRatingCard";
+import NotificationPreferencesPanel from "../components/auth/NotificationPreferencesPanel";
 
 const VALID_TABS = ["dashboard", "profile", "orders", "favorites", "signin"];
 
@@ -1444,6 +1445,21 @@ function AccountPage() {
                           </span>
                         </button>
                       </form>
+                    )}
+                    {profileSubTab === "notifications" && (
+                      <div style={{ marginTop: "1.6rem" }}>
+                        <NotificationPreferencesPanel isFr={isFr} />
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "1.2rem", marginTop: "1.6rem" }}>
+                          <Link to="/client/change-password" style={{ color: "#D62828", fontWeight: 700, fontSize: "1.35rem" }}>
+                            <i className="fa-solid fa-key" style={{ marginRight: "0.5rem" }} />
+                            {isFr ? "Changer mon mot de passe" : "Change my password"}
+                          </Link>
+                          <Link to="/client/verify-email" style={{ color: "#101828", fontWeight: 700, fontSize: "1.35rem" }}>
+                            <i className="fa-solid fa-envelope-circle-check" style={{ marginRight: "0.5rem" }} />
+                            {isFr ? "Vérifier mon adresse e-mail (OTP)" : "Verify my email address (OTP)"}
+                          </Link>
+                        </div>
+                      </div>
                     )}
                   </section>
                 )}
