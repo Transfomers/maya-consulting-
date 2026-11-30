@@ -51,7 +51,24 @@
   .move-tag.overdue { background: #fef2f2; color: #b91c1c; }
   .move-time { font-size: .74rem; color: #64748b; white-space: nowrap; }
 
-  .quick-action-btn { border-radius: 10px; font-size: .8rem; font-weight: 700; display: flex; align-items: center; gap: .5rem; text-align: left; padding: .5rem .75rem; }
+  .quick-action-btn {
+    border-radius: 10px;
+    font-size: .82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    text-align: left;
+    padding: .65rem .8rem;
+    min-height: 54px;
+    height: 100%;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .quick-action-btn i { flex-shrink: 0; }
+  @media (max-width: 575.98px) {
+    .quick-action-btn { padding: .72rem .9rem; font-size: .86rem; min-height: 56px; }
+  }
 
   .fc-mini .fc-toolbar { padding: .4rem .5rem !important; }
   .fc-mini .fc-toolbar-title { font-size: .95rem !important; font-weight: 700 !important; }
@@ -368,39 +385,39 @@
                     </div>
                 </div>
                 <div class="row g-2">
-                    <div class="col-6">
+                    <div class="col-12 col-sm-6">
                         <button type="button" class="btn btn-danger w-100 quick-action-btn" data-bs-toggle="modal" data-bs-target="#qaReservationModal">
-                            <i class="bi bi-calendar-plus-fill fs-6"></i><span class="lh-sm">Nouvelle réservation<br><small class="fw-normal opacity-75" style="font-size: .68rem;">Client, véhicule &amp; acompte</small></span>
+                            <i class="bi bi-calendar-plus-fill fs-6"></i><span class="lh-sm">Nouvelle réservation<br><small class="fw-normal opacity-75" style="font-size: .7rem;">Client, véhicule &amp; acompte</small></span>
                         </button>
                     </div>
-                    <div class="col-6">
+                    <div class="col-12 col-sm-6">
                         <a href="{{ url_for('admin.bookings', tab='missions') }}#newMissionFormCard" class="btn btn-dark w-100 quick-action-btn" style="background: #0f172a;">
-                            <i class="bi bi-compass-fill fs-6" style="color: #E20713;"></i><span class="lh-sm">Créer une mission<br><small class="fw-normal opacity-75" style="font-size: .68rem;">Trajet, convoi &amp; chauffeur</small></span>
+                            <i class="bi bi-compass-fill fs-6" style="color: #E20713;"></i><span class="lh-sm">Créer une mission<br><small class="fw-normal opacity-75" style="font-size: .7rem;">Trajet, convoi &amp; chauffeur</small></span>
                         </a>
                     </div>
-                    <div class="col-6">
+                    <div class="col-12 col-sm-6">
                         <a href="{{ url_for('admin.add_bus') }}" class="btn btn-outline-secondary w-100 quick-action-btn">
-                            <i class="bi bi-car-front-fill text-danger fs-6"></i><span class="lh-sm">Ajouter un véhicule<br><small class="fw-normal text-muted" style="font-size: .68rem;">Immat, tarif &amp; documents</small></span>
+                            <i class="bi bi-car-front-fill text-danger fs-6"></i><span class="lh-sm">Ajouter un véhicule<br><small class="fw-normal text-muted" style="font-size: .7rem;">Immat, tarif &amp; documents</small></span>
                         </a>
                     </div>
-                    <div class="col-6">
+                    <div class="col-12 col-sm-6">
                         <button type="button" class="btn btn-outline-secondary w-100 quick-action-btn" data-bs-toggle="modal" data-bs-target="#qaClientModal">
-                            <i class="bi bi-person-plus-fill text-danger fs-6"></i><span class="lh-sm">Ajouter un client<br><small class="fw-normal text-muted" style="font-size: .68rem;">Particulier ou corporate</small></span>
+                            <i class="bi bi-person-plus-fill text-danger fs-6"></i><span class="lh-sm">Ajouter un client<br><small class="fw-normal text-muted" style="font-size: .7rem;">Particulier ou corporate</small></span>
                         </button>
                     </div>
-                    <div class="col-6">
+                    <div class="col-12 col-sm-6">
                         <a href="{{ url_for('admin.add_driver') }}" class="btn btn-outline-secondary w-100 quick-action-btn">
-                            <i class="bi bi-person-badge-fill text-danger fs-6"></i><span class="lh-sm">Ajouter un chauffeur<br><small class="fw-normal text-muted" style="font-size: .68rem;">Permis, contact &amp; agence</small></span>
+                            <i class="bi bi-person-badge-fill text-danger fs-6"></i><span class="lh-sm">Ajouter un chauffeur<br><small class="fw-normal text-muted" style="font-size: .7rem;">Permis, contact &amp; agence</small></span>
                         </a>
                     </div>
-                    <div class="col-6">
+                    <div class="col-12 col-sm-6">
                         {% if qa_can_record_payment %}
                         <button type="button" class="btn btn-outline-success w-100 quick-action-btn" data-bs-toggle="modal" data-bs-target="#qaPaymentModal">
-                            <i class="bi bi-cash-coin fs-6"></i><span class="lh-sm">Enregistrer paiement<br><small class="fw-normal" style="font-size: .68rem;">Encaissement &amp; reçu PDF</small></span>
+                            <i class="bi bi-cash-coin fs-6"></i><span class="lh-sm">Enregistrer paiement<br><small class="fw-normal" style="font-size: .7rem;">Encaissement &amp; reçu PDF</small></span>
                         </button>
                         {% else %}
                         <a href="{{ url_for('admin.add_apartment') }}" class="btn btn-outline-secondary w-100 quick-action-btn">
-                            <i class="bi bi-building-add text-danger fs-6"></i><span class="lh-sm">Ajouter un bien meublé<br><small class="fw-normal text-muted" style="font-size: .68rem;">Photos, tarifs &amp; standing</small></span>
+                            <i class="bi bi-building-add text-danger fs-6"></i><span class="lh-sm">Ajouter un bien meublé<br><small class="fw-normal text-muted" style="font-size: .7rem;">Photos, tarifs &amp; standing</small></span>
                         </a>
                         {% endif %}
                     </div>

@@ -4143,20 +4143,23 @@ def calendar_events():
     status_filter = request.args.get('status', '')
 
     try:
-        start_dt = datetime.fromisoformat(start_str[:19]) if start_str else datetime.utcnow() - timedelta(days=30)
-        end_dt = datetime.fromisoformat(end_str[:19]) if end_str else datetime.utcnow() + timedelta(days=60)
+        start_dt = datetime.fromisoformat(start_str[:19]) if start_str else datetime.utcnow() - timedelta(days=45)
+        end_dt = datetime.fromisoformat(end_str[:19]) if end_str else datetime.utcnow() + timedelta(days=90)
     except Exception:
-        start_dt = datetime.utcnow() - timedelta(days=30)
-        end_dt = datetime.utcnow() + timedelta(days=60)
+        start_dt = datetime.utcnow() - timedelta(days=45)
+        end_dt = datetime.utcnow() + timedelta(days=90)
 
+    # Overlap filter so multi-day missions are always visible across all their days
     query = Trip.query.filter(
         Trip.is_deleted == False,
-        Trip.departure_time >= start_dt,
-        Trip.departure_time <= end_dt
+        Trip.departure_time <= end_dt,
+        db.or_(Trip.arrival_time == None, Trip.arrival_time >= start_dt)
     )
 
-    if current_user.role != 'super_admin':
-        query = query.join(Route).filter(Route.agency_id == current_user.agency_id)
+    if current_user.role != 'super_admin' and current_user.agency_id:
+        query = query.outerjoin(Route).filter(
+            db.or_(Route.agency_id == current_user.agency_id, Trip.route_id == None)
+        )
 
     if bus_filter:
         query = query.filter(Trip.bus_id == int(bus_filter))
@@ -4179,11 +4182,13 @@ def calendar_events():
         ).count()
 
         total_booked = confirmed_count + locked_count
-        capacity = trip.capacity if trip.capacity > 0 else (trip.bus.capacity if trip.bus else 1)
+        capacity = trip.capacity if (trip.capacity and trip.capacity > 0) else (trip.bus.capacity if trip.bus and trip.bus.capacity else 1)
         fill_pct = min(100, int((total_booked / capacity) * 100)) if capacity > 0 else 0
 
         if trip.status == 'cancelled':
             color = '#dc3545'
+        elif trip.status == 'completed':
+            color = '#64748b'
         elif fill_pct >= 100:
             color = '#fd7e14'
         elif confirmed_count > 0:
@@ -4192,32 +4197,104 @@ def calendar_events():
             color = '#198754'
 
         is_recurring = trip.parent_trip_id is not None or bool(trip.recurrence_rule and trip.recurrence_rule not in ('null', 'None'))
+        origin = trip.route.origin if trip.route else (getattr(trip, 'pickup_location', None) or 'Yaoundé')
+        dest = trip.route.destination if trip.route else (getattr(trip, 'dropoff_location', None) or 'Mission VIP')
+        bus_label = f"{trip.bus.brand or ''} {trip.bus.model or ''} ({trip.bus.bus_number})".strip() if trip.bus else 'Véhicule VIP'
+        end_iso = (trip.arrival_time or (trip.departure_time + timedelta(hours=4))).isoformat()
 
         events.append({
             'id': trip.id,
-            'title': f"{trip.route.origin} → {trip.route.destination}",
+            'title': f"{origin} → {dest} · {bus_label}",
             'start': trip.departure_time.isoformat(),
-            'end': trip.arrival_time.isoformat(),
+            'end': end_iso,
             'backgroundColor': color,
             'borderColor': color,
             'textColor': '#ffffff',
             'extendedProps': {
-                'bus': f"{trip.bus.brand or ''} {trip.bus.model} ({trip.bus.bus_number})" if trip.bus else 'N/A',
+                'kind': 'trip',
+                'bus': bus_label,
                 'bus_id': trip.bus_id,
                 'route_id': trip.route_id,
-                'origin': trip.route.origin,
-                'destination': trip.route.destination,
-                'price': trip.price,
+                'origin': origin,
+                'destination': dest,
+                'price': trip.price or 0,
                 'capacity': capacity,
                 'booked': total_booked,
                 'confirmed': confirmed_count,
                 'available': max(0, capacity - total_booked),
                 'fill_pct': fill_pct,
                 'status': trip.status,
-                'agency': trip.route.agency.name if trip.route.agency else 'N/A',
+                'agency': trip.route.agency.name if (trip.route and trip.route.agency) else '3M SERVICES',
                 'is_recurring': is_recurring,
             }
         })
+
+    # Include real RentalRequests (demandes de location) not yet converted to a Trip
+    try:
+        from app.models import RentalRequest
+        rq = RentalRequest.query.filter(
+            RentalRequest.trip_id == None,  # noqa: E711
+            RentalRequest.departure_at != None,  # noqa: E711
+            RentalRequest.departure_at <= end_dt,
+            db.or_(RentalRequest.return_at == None, RentalRequest.return_at >= start_dt),  # noqa: E711
+            db.or_(RentalRequest.is_test == False, RentalRequest.is_test == None),  # noqa: E711,E712
+        )
+        if bus_filter:
+            rq = rq.filter(RentalRequest.vehicle_id == int(bus_filter))
+        for rr in rq.all():
+            if status_filter and rr.status != status_filter:
+                continue
+            rc = '#dc3545' if rr.status == 'cancelled' else ('#D62828' if rr.status == 'confirmed' else '#d97706')
+            rr_end = rr.return_at or (rr.departure_at + timedelta(hours=rr.duration_hours or 24))
+            events.append({
+                'id': f"req-{rr.id}",
+                'title': f"📋 {rr.reference} · {rr.customer_name or 'Client VIP'}",
+                'start': rr.departure_at.isoformat(),
+                'end': rr_end.isoformat(),
+                'backgroundColor': rc,
+                'borderColor': rc,
+                'textColor': '#ffffff',
+                'url': url_for('rentals.detail', rid=rr.id),
+                'extendedProps': {'kind': 'rental_request', 'status': rr.status, 'reference': rr.reference},
+            })
+    except Exception:
+        pass
+
+    # Include real Express Web Bookings (server/data/db.json) so web reservations appear with real dates
+    try:
+        db_path = current_app.config.get('EXPRESS_DB_JSON')
+        if db_path and os.path.exists(db_path) and not bus_filter and not route_filter:
+            with open(db_path, 'r', encoding='utf-8') as f:
+                exp_db = json.load(f)
+            for wb in (exp_db.get('bookings') or []):
+                st = str(wb.get('status') or '')
+                if st in ('Annulée', 'Cancelled', 'Rejetée', 'Rejected') and status_filter != 'cancelled':
+                    continue
+                p_raw = str(wb.get('pickTime') or '').strip()
+                d_raw = str(wb.get('dropTime') or p_raw).strip()
+                if not p_raw or len(p_raw) < 10:
+                    continue
+                try:
+                    p_dt = datetime.fromisoformat(p_raw[:19])
+                    d_dt = datetime.fromisoformat(d_raw[:19]) if len(d_raw) >= 10 else p_dt + timedelta(days=1)
+                except Exception:
+                    continue
+                if p_dt > end_dt or d_dt < start_dt:
+                    continue
+                w_color = '#D62828' if st in ('Confirmée', 'Confirmed', 'En cours', 'Ongoing') else '#7c3aed'
+                events.append({
+                    'id': f"web-{wb.get('id')}",
+                    'title': f"🚗 {wb.get('carName') or 'Véhicule VIP'} · {wb.get('clientName') or wb.get('name') or 'Client'}",
+                    'start': p_dt.isoformat(),
+                    'end': (d_dt + timedelta(hours=1) if d_dt <= p_dt else d_dt).isoformat(),
+                    'backgroundColor': w_color,
+                    'borderColor': w_color,
+                    'textColor': '#ffffff',
+                    'url': url_for('admin.bookings'),
+                    'extendedProps': {'kind': 'web_booking', 'status': st},
+                })
+    except Exception:
+        pass
 
     return jsonify(events)
 

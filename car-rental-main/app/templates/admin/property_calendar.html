@@ -14,12 +14,20 @@
 .pc-status.checked_out { background: #f2f4f7; color: #475467; }
 .pc-status.cancelled { background: #f2f4f7; color: #98a2b3; text-decoration: line-through; }
 .pc-status.maintenance_block { background: #fffaeb; color: #b54708; }
-#propertyFullCalendar .fc-toolbar-title { font-size: 1.1rem; font-weight: 700; text-transform: capitalize; }
-#propertyFullCalendar .fc-button-primary { background: #fff; border-color: #d0d5dd; color: #344054; text-transform: capitalize; }
+#propertyFullCalendar .fc-toolbar-title { font-size: 1.15rem; font-weight: 800; text-transform: capitalize; color: #101828; }
+body.dark-mode #propertyFullCalendar .fc-toolbar-title { color: #f8fafc; }
+#propertyFullCalendar .fc-button-primary { background: #ffffff; border: 1px solid #d0d5dd; color: #344054; text-transform: capitalize; font-weight: 600; border-radius: 8px; }
+#propertyFullCalendar .fc-button-primary:hover { background: #f8fafc; color: #101828; border-color: #98a2b3; }
 #propertyFullCalendar .fc-button-primary:not(:disabled).fc-button-active,
-#propertyFullCalendar .fc-button-primary:not(:disabled):active { background: #101828; border-color: #101828; color: #fff; }
-#propertyFullCalendar .fc-daygrid-day.fc-day-today { background: #fef3f2; }
-#propertyFullCalendar .fc-daygrid-day:hover { background: #f9fafb; cursor: pointer; }
+#propertyFullCalendar .fc-button-primary:not(:disabled):active { background: #D62828 !important; border-color: #D62828 !important; color: #fff !important; }
+body.dark-mode #propertyFullCalendar .fc-button-primary { background: #1f2937; border-color: #374151; color: #e2e8f0; }
+body.dark-mode #propertyFullCalendar .fc-daygrid-day, body.dark-mode #propertyFullCalendar .fc-col-header-cell { background: #111827; border-color: #1f2937; color: #e2e8f0; }
+#propertyFullCalendar .fc-daygrid-day.fc-day-today { background: rgba(214, 40, 40, 0.08) !important; }
+#propertyFullCalendar .fc-daygrid-day:hover { background: rgba(214, 40, 40, 0.04); cursor: pointer; }
+#propertyFullCalendar .fc-event { border-radius: 6px; padding: 2px 5px; font-size: 0.78rem; font-weight: 600; }
+@media (max-width: 767.98px) {
+  #propertyFullCalendar .fc-header-toolbar { flex-wrap: wrap; gap: 0.5rem; }
+}
 tr.pc-flash { animation: pcFlash 1.6s ease; }
 @keyframes pcFlash { from { background: #fef0c7; } to { background: transparent; } }
 </style>
@@ -249,14 +257,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const el = document.getElementById('propertyFullCalendar');
     if (!el || typeof FullCalendar === 'undefined') return;
+    const isMobile = window.innerWidth < 768;
     propCal = new FullCalendar.Calendar(el, {
-        initialView: 'dayGridMonth',
+        initialView: isMobile ? 'listMonth' : 'dayGridMonth',
+        initialDate: '{{ today.isoformat() }}',
         locale: 'fr',
         firstDay: 1,
         height: 'auto',
-        buttonText: { today: "Aujourd'hui", month: 'Mois', list: 'Liste' },
+        buttonText: { today: "Aujourd'hui", month: 'Mois', week: 'Semaine', list: 'Liste' },
         noEventsContent: 'Aucun séjour sur cette période',
-        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
+        headerToolbar: { left: 'prev,next today', center: 'title', right: isMobile ? 'dayGridMonth,listMonth' : 'dayGridMonth,timeGridWeek,listMonth' },
         events: propEventsUrl(),
         dateClick: info => {
             const ci = document.getElementById('stayIn');

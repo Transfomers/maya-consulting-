@@ -4,12 +4,30 @@
 {% block extra_css %}
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet">
 <style>
-  /* ── Layout ─────────────────────────────────────────── */
+  /* ── Unified 3M Calendar Layout & Responsive Mobile Rules ── */
   .cal-page {
     display: flex;
     gap: 0;
-    height: calc(100vh - 80px);
-    overflow: hidden;
+    min-height: calc(100vh - 80px);
+    overflow-x: hidden;
+  }
+  #calendar .fc-toolbar-title { font-size: 1.15rem; font-weight: 800; text-transform: capitalize; color: #101828; }
+  body.dark-mode #calendar .fc-toolbar-title { color: #f8fafc; }
+  #calendar .fc-button-primary { background: #ffffff; border: 1px solid #d0d5dd; color: #344054; text-transform: capitalize; font-weight: 600; border-radius: 8px; }
+  #calendar .fc-button-primary:hover { background: #f8fafc; color: #101828; border-color: #98a2b3; }
+  #calendar .fc-button-primary:not(:disabled).fc-button-active,
+  #calendar .fc-button-primary:not(:disabled):active { background: #D62828 !important; border-color: #D62828 !important; color: #ffffff !important; }
+  body.dark-mode #calendar .fc-button-primary { background: #1f2937; border-color: #374151; color: #e2e8f0; }
+  body.dark-mode #calendar .fc-daygrid-day, body.dark-mode #calendar .fc-col-header-cell { background: #111827; border-color: #1f2937; color: #e2e8f0; }
+  #calendar .fc-daygrid-day.fc-day-today { background: rgba(214, 40, 40, 0.08) !important; }
+  #calendar .fc-event { border-radius: 6px; padding: 2px 5px; font-size: 0.78rem; font-weight: 600; }
+  @media (max-width: 991.98px) {
+    .cal-page { flex-direction: column; height: auto !important; overflow: visible !important; }
+    .cal-sidebar { width: 100% !important; max-width: none !important; min-width: 0 !important; border-right: 0 !important; border-bottom: 1px solid #e5e7eb; padding: 1rem !important; margin-left: 0 !important; }
+    .cal-sidebar.collapsed { display: none !important; }
+    .calendar-wrapper { padding: 1rem !important; }
+    .btn-toggle-sidebar { top: 0.75rem !important; left: 0.75rem !important; position: relative !important; margin-bottom: 0.5rem; }
+    #calendar .fc-header-toolbar { flex-wrap: wrap; gap: 0.5rem; }
   }
 
   /* Left sidebar */
@@ -153,6 +171,35 @@
     padding: 1.25rem 1.25rem 1.25rem 4.5rem;
     /* Room for toggle button */
     overflow-x: auto;
+  }
+
+  /* Unified 3M SERVICES FullCalendar Styling (Desktop + Mobile + Dark Mode) */
+  #calendar .fc-toolbar-title { font-size: 1.15rem; font-weight: 700; text-transform: capitalize; color: #101828; }
+  #calendar .fc-button-primary { background: #fff; border-color: #d0d5dd; color: #344054; text-transform: capitalize; border-radius: 8px; font-weight: 600; font-size: .82rem; }
+  #calendar .fc-button-primary:hover { background: #f8fafc; border-color: #98a2b3; color: #101828; }
+  #calendar .fc-button-primary:not(:disabled).fc-button-active,
+  #calendar .fc-button-primary:not(:disabled):active { background: #101828; border-color: #101828; color: #fff; }
+  #calendar .fc-today-button { background: #D62828 !important; border-color: #D62828 !important; color: #fff !important; }
+  #calendar .fc-daygrid-day.fc-day-today { background: #fef3f2 !important; }
+  #calendar .fc-event { border-radius: 6px; padding: 2px 5px; font-size: .76rem; font-weight: 600; }
+  body.dark-mode #calendar .fc-toolbar-title { color: #f8fafc; }
+  body.dark-mode #calendar .fc-button-primary { background: #1f2937; border-color: #374151; color: #e2e8f0; }
+  body.dark-mode #calendar .fc-button-primary:not(:disabled).fc-button-active { background: #D62828; border-color: #D62828; color: #fff; }
+  body.dark-mode #calendar .fc-daygrid-day.fc-day-today { background: rgba(214, 40, 40, 0.16) !important; }
+  body.dark-mode #calendar .fc-theme-standard td,
+  body.dark-mode #calendar .fc-theme-standard th,
+  body.dark-mode #calendar .fc-scrollgrid { border-color: #374151; }
+  body.dark-mode #calendar .fc-col-header-cell-cushion,
+  body.dark-mode #calendar .fc-daygrid-day-number { color: #cbd5e1; }
+
+  @media (max-width: 991.98px) {
+    .cal-page { flex-direction: column; height: auto !important; overflow: visible !important; }
+    .cal-sidebar { width: 100% !important; max-width: 100% !important; min-width: 0 !important; border-right: 0; border-bottom: 1px solid #e5e7eb; padding: 1rem; }
+    .cal-sidebar.collapsed { margin-left: 0 !important; display: none; }
+    .calendar-wrapper { padding: 1rem !important; }
+    .btn-toggle-sidebar { display: none !important; }
+    #calendar .fc-header-toolbar { flex-wrap: wrap; gap: 0.5rem; }
+    #calendar .fc-toolbar-title { font-size: 1rem; }
   }
 
   /* Toggle Sidebar Button */
@@ -1057,15 +1104,19 @@
   document.addEventListener('DOMContentLoaded', function () {
     const calEl = document.getElementById('calendar');
 
+    const isMobile = window.innerWidth < 768;
     calendar = new FullCalendar.Calendar(calEl, {
-      initialView: 'dayGridMonth',
+      initialView: isMobile ? 'listMonth' : 'dayGridMonth',
+      initialDate: '{{ now_wat.isoformat() }}',
       locale: 'fr',
+      firstDay: 1,
       headerToolbar: {
         left: 'prev,next today',
         center: 'title',
-        right: 'dayGridMonth,timeGridWeek,timeGridDay'
+        right: isMobile ? 'dayGridMonth,listMonth' : 'dayGridMonth,timeGridWeek,timeGridDay,listMonth'
       },
-      buttonText: { today: "Aujourd'hui", month: 'Mois', week: 'Semaine', day: 'Jour' },
+      buttonText: { today: "Aujourd'hui", month: 'Mois', week: 'Semaine', day: 'Jour', list: 'Liste' },
+      noEventsContent: 'Aucune mission ou réservation sur cette période',
       height: 'auto',
       editable: true,
       selectable: true,
@@ -1073,8 +1124,17 @@
       eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
       events: fetchEvents,
 
-      // Click on event → open detail panel
+      // Click on event → open detail panel (for trips) or follow URL (for requests/web bookings)
       eventClick: function (info) {
+        const kind = info.event.extendedProps?.kind || 'trip';
+        if (kind !== 'trip') {
+          if (info.event.url) {
+            info.jsEvent.preventDefault();
+            window.location.href = info.event.url;
+          }
+          return;
+        }
+        info.jsEvent.preventDefault();
         openPanel(info.event.id);
       },
 
