@@ -56,13 +56,13 @@ class MasterAuditTestCase(unittest.TestCase):
         cls.drv_off = Driver(agency_id=cls.agency.id, name='Jean Repos', phone='690000003', license_number='LIC-003', status='off_duty')
         db.session.add_all([cls.drv1, cls.drv2, cls.drv_off])
 
-        cls.city1 = LocCity(country='Cameroun', name='Yaoundé', is_active=True)
-        cls.city2 = LocCity(country='Cameroun', name='Douala', is_active=True)
+        cls.city1 = LocCity.query.filter_by(name='Yaoundé').first() or LocCity(country='Cameroun', name='Yaoundé', is_active=True)
+        cls.city2 = LocCity.query.filter_by(name='Douala').first() or LocCity(country='Cameroun', name='Douala', is_active=True)
         db.session.add_all([cls.city1, cls.city2])
         db.session.flush()
 
-        cls.hood1 = LocNeighbourhood(city_id=cls.city1.id, name='Omnisports', status='approved', is_active=True)
-        cls.hood2 = LocNeighbourhood(city_id=cls.city2.id, name='Bonanjo', status='approved', is_active=True)
+        cls.hood1 = LocNeighbourhood.query.filter_by(city_id=cls.city1.id, status='approved').first() or LocNeighbourhood(city_id=cls.city1.id, name='Omnisports', status='approved', is_active=True)
+        cls.hood2 = LocNeighbourhood.query.filter_by(city_id=cls.city2.id, status='approved').first() or LocNeighbourhood(city_id=cls.city2.id, name='Bonanjo', status='approved', is_active=True)
         db.session.add_all([cls.hood1, cls.hood2])
 
         cls.apt1 = Apartment(
