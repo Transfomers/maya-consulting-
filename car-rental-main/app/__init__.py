@@ -57,6 +57,8 @@ def create_app():
 
     # Load configuration from Config class
     app.config.from_object(Config)
+    if os.environ.get('DATABASE_URL'):
+        app.config['SQLALCHEMY_DATABASE_URI'] = os.environ['DATABASE_URL']
 
     # Persist errors (full tracebacks) to logs/error.log so production 500s can be diagnosed.
     # Users still only see the friendly error page.

@@ -15,12 +15,12 @@ from app.services import email_service
 
 class AuthResendModuleTestCase(unittest.TestCase):
     def setUp(self):
+        os.environ["DATABASE_URL"] = "sqlite:///:memory:"
         os.environ["RESEND_API_KEY"] = "re_test_secret_never_expose_12345"
         os.environ["RESEND_FROM_EMAIL"] = "3M Services <support@3mservice.shop>"
         os.environ["RESEND_WEBHOOK_SECRET"] = "whsec_dGVzdF9zZWNyZXRfa2V5XzMyX2J5dGVz"
         self.app = create_app()
         self.app.config["TESTING"] = True
-        self.app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
         self.app.config["WTF_CSRF_ENABLED"] = False
         self.ctx = self.app.app_context()
         self.ctx.push()

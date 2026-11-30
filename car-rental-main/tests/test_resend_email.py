@@ -12,11 +12,11 @@ from app.routes.sa_admins import _send_setup_email
 
 class ResendIntegrationTestCase(unittest.TestCase):
     def setUp(self):
+        os.environ["DATABASE_URL"] = "sqlite:///:memory:"
         os.environ["RESEND_API_KEY"] = "re_test_dummy_key_not_real"
         os.environ["RESEND_FROM_EMAIL"] = "3M SERVICES <no-reply@3mservice.shop>"
         self.app = create_app()
         self.app.config["TESTING"] = True
-        self.app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
         self.app.config["MAIL_PASSWORD"] = ""
         self.ctx = self.app.app_context()
         self.ctx.push()
