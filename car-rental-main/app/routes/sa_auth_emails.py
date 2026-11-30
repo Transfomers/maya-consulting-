@@ -19,7 +19,8 @@ from app import db
 from app.models import EmailLog, EmailTemplate, User
 from app.routes.sa_admins import EMAIL_RE, MODULES, _send_setup_email, _staff_query, issue_setup_link
 from app.routes.superadmin import _check_csrf, _paginate, superadmin_bp
-from app.services.activity import get_setting, record, set_setting
+from app.services.activity import record
+from app.services.identity import get_setting, set_setting
 from app.services.email_service import (
     DEFAULT_TEMPLATES,
     TEMPLATE_META,
