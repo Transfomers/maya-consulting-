@@ -1235,9 +1235,52 @@ body.dark-mode .admin-main-body [style*="background:#f2f4f7"] {
 body.dark-mode .admin-main-body [style*="background:#fff5f5"],
 body.dark-mode .admin-main-body [style*="background: #fff5f5"],
 body.dark-mode .admin-main-body [style*="background: #fff8f5"],
-body.dark-mode .admin-main-body [style*="background:#fff8f5"] {
-    background: rgba(226, 7, 19, 0.12) !important;
+body.dark-mode .admin-main-body [style*="background:#fff8f5"],
+body.dark-mode .admin-main-body [style*="background: #fef3f2"],
+body.dark-mode .admin-main-body [style*="background: #FEF3F2"] {
+    background: rgba(226, 7, 19, 0.14) !important;
     border-color: rgba(226, 7, 19, 0.35) !important;
+    color: #fca5a5 !important;
+}
+
+body.dark-mode .admin-main-body [style*="background: #eff8ff"] {
+    background: rgba(59, 130, 246, 0.16) !important;
+    color: #93c5fd !important;
+}
+body.dark-mode .admin-main-body [style*="background: #ecfdf3"] {
+    background: rgba(16, 185, 129, 0.16) !important;
+    color: #6ee7b7 !important;
+}
+body.dark-mode .admin-main-body [style*="background: #fff8f0"],
+body.dark-mode .admin-main-body [style*="background: #fffaeb"] {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fcd34d !important;
+}
+body.dark-mode .admin-main-body [style*="background: #F9F5FF"],
+body.dark-mode .badge-division-consulting {
+    background: rgba(139, 92, 246, 0.18) !important;
+    border-color: rgba(139, 92, 246, 0.4) !important;
+    color: #c4b5fd !important;
+}
+body.dark-mode .badge-division-location {
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: rgba(239, 68, 68, 0.4) !important;
+    color: #fca5a5 !important;
+}
+
+body.dark-mode .admin-topbar-search input {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .admin-topbar-search input::placeholder {
+    color: var(--dm-muted) !important;
+}
+body.dark-mode .sa-table a,
+body.dark-mode .sa-kv a {
+    color: #93c5fd !important;
+}
+body.dark-mode .sa-table strong {
     color: var(--dm-ink) !important;
 }
 
