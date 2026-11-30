@@ -466,6 +466,58 @@ document.addEventListener('DOMContentLoaded', function() {
     depInput?.addEventListener('change', updateDuration);
     arrInput?.addEventListener('change', updateDuration);
 
+    // Live vehicle & driver same-day conflict check
+    const driverSelect = document.getElementById('driver_id');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let hasLiveConflict = false;
+    let conflictBox = document.getElementById('missionConflictAlert');
+    if (!conflictBox) {
+        conflictBox = document.createElement('div');
+        conflictBox.id = 'missionConflictAlert';
+        conflictBox.className = 'alert alert-danger d-none mt-3 mb-2 fw-semibold';
+        conflictBox.style.borderRadius = '10px';
+        conflictBox.setAttribute('role', 'alert');
+        if (submitBtn && submitBtn.parentElement) {
+            submitBtn.parentElement.parentElement.insertBefore(conflictBox, submitBtn.parentElement);
+        } else {
+            form.appendChild(conflictBox);
+        }
+    }
+
+    async function checkLiveConflicts() {
+        const busVal = busSelect?.value || '';
+        const drvVal = driverSelect?.value || '';
+        const depVal = depInput?.value || '';
+        const arrVal = arrInput?.value || '';
+        if ((!busVal && !drvVal) || !depVal || !arrVal) {
+            hasLiveConflict = false;
+            conflictBox.classList.add('d-none');
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || form.querySelector('input[name="csrf_token"]')?.value || '';
+            const res = await fetch('/api/admin/conflict-check', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({ bus_id: busVal || null, driver_id: drvVal || null, departure_time: depVal, arrival_time: arrVal })
+            });
+            const data = await res.json();
+            if (data && data.conflict) {
+                hasLiveConflict = true;
+                conflictBox.innerHTML = `<i class="bi bi-exclamation-octagon-fill me-2"></i>${data.message}`;
+                conflictBox.classList.remove('d-none');
+                if (submitBtn) submitBtn.disabled = true;
+            } else {
+                hasLiveConflict = false;
+                conflictBox.classList.add('d-none');
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        } catch (_) {}
+    }
+
+    [busSelect, driverSelect, depInput, arrInput].forEach(el => el?.addEventListener('change', checkLiveConflicts));
+
     if (depInput && !depInput.value) {
         const now = new Date();
         now.setMinutes(0, 0, 0);
@@ -478,6 +530,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     form.addEventListener('submit', function(event) {
+        if (hasLiveConflict) {
+            event.preventDefault();
+            event.stopPropagation();
+            conflictBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return false;
+        }
         if (!form.checkValidity()) {
             event.preventDefault();
             event.stopPropagation();

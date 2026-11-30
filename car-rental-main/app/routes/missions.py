@@ -304,11 +304,13 @@ def check_vehicle_availability(bus_id, start_dt, end_dt, exclude_trip_id=None):
         return False, f"Véhicule {bus.bus_number} inactif ou indisponible ({bus.status})."
 
     closed_statuses = ['cancelled', 'rejected', 'interrupted', 'no_show', 'completed', 'closed', 'returned', 'archived']
+    day_start = datetime.combine(start_dt.date(), datetime.min.time())
+    day_end = datetime.combine(end_dt.date(), datetime.max.time())
     active_trips = Trip.query.filter(
         Trip.is_deleted == False,
         Trip.status.notin_(closed_statuses),
-        Trip.departure_time < end_dt,
-        Trip.arrival_time > start_dt,
+        Trip.departure_time <= day_end,
+        Trip.arrival_time >= day_start,
     ).all()
 
     for t in active_trips:
@@ -317,14 +319,14 @@ def check_vehicle_availability(bus_id, start_dt, end_dt, exclude_trip_id=None):
         if bus.id in _all_mission_vehicle_ids(t):
             ref = t.mission_ref or f"#{t.id}"
             return False, (
-                f"Conflit véhicule : {bus.bus_number} déjà engagé sur la mission {ref} "
-                f"({t.departure_time.strftime('%d/%m %H:%M')} → {t.arrival_time.strftime('%d/%m %H:%M')})."
-            )
+                f"Conflit véhicule : {bus.brand or ''} {bus.model or ''} ({bus.bus_number}) est déjà en mission le même jour sur {ref} "
+                f"({t.departure_time.strftime('%d/%m/%Y %H:%M')} → {t.arrival_time.strftime('%d/%m/%Y %H:%M')})."
+            ).strip()
     return True, None
 
 
 def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None):
-    """Independent driver availability check: off-duty status, license expiry, overlapping assignments."""
+    """Independent driver availability check: off-duty status, license expiry, same-day & overlapping assignments."""
     if not driver_id:
         return True, None, None
     drv = Driver.query.filter_by(id=int(driver_id), is_deleted=False).first()
@@ -338,11 +340,13 @@ def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None)
         warning = f"Attention : le permis de {drv.name} ({drv.license_number}) expire le {drv.license_expiration.strftime('%d/%m/%Y')}."
 
     closed_statuses = ['cancelled', 'rejected', 'interrupted', 'no_show', 'completed', 'closed', 'returned', 'archived']
+    day_start = datetime.combine(start_dt.date(), datetime.min.time())
+    day_end = datetime.combine(end_dt.date(), datetime.max.time())
     active_trips = Trip.query.filter(
         Trip.is_deleted == False,
         Trip.status.notin_(closed_statuses),
-        Trip.departure_time < end_dt,
-        Trip.arrival_time > start_dt,
+        Trip.departure_time <= day_end,
+        Trip.arrival_time >= day_start,
     ).all()
 
     for t in active_trips:
@@ -351,8 +355,8 @@ def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None)
         if drv.id in _all_mission_driver_ids(t):
             ref = t.mission_ref or f"#{t.id}"
             return False, (
-                f"Conflit chauffeur : {drv.name} déjà assigné sur la mission {ref} "
-                f"({t.departure_time.strftime('%d/%m %H:%M')} → {t.arrival_time.strftime('%d/%m %H:%M')})."
+                f"Conflit chauffeur : {drv.name} est déjà assigné le même jour sur la mission {ref} "
+                f"({t.departure_time.strftime('%d/%m/%Y %H:%M')} → {t.arrival_time.strftime('%d/%m/%Y %H:%M')})."
             ), warning
     return True, None, warning
 

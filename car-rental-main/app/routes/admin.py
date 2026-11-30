@@ -3217,6 +3217,20 @@ def add_trip():
             capacity_val = request.form.get('capacity', 0, type=int)
             driver_id_val = request.form.get('driver_id', type=int)
 
+            # Enforce strict same-day / overlapping conflict check for both vehicle and driver
+            from app.routes.missions import check_vehicle_availability, check_driver_availability
+            veh_ok, veh_err = check_vehicle_availability(int(bus_id), dep_time, arr_time)
+            if not veh_ok:
+                flash(veh_err, 'danger')
+                return redirect(url_for('admin.add_trip'))
+            if driver_id_val:
+                drv_ok, drv_err, drv_warn = check_driver_availability(driver_id_val, dep_time, arr_time)
+                if not drv_ok:
+                    flash(drv_err, 'danger')
+                    return redirect(url_for('admin.add_trip'))
+                if drv_warn:
+                    flash(drv_warn, 'warning')
+
             client_user_id = request.form.get('client_user_id', type=int)
             client_name = (request.form.get('client_name') or '').strip()
             client_phone = (request.form.get('client_phone') or '').strip()
@@ -3352,11 +3366,30 @@ def edit_trip(id):
         if arr_time <= dep_time:
             flash('La date et heure de restitution (arrivée) doit être postérieure à la date de sortie (départ).', 'danger')
             return redirect(url_for('admin.edit_trip', id=id))
+        new_bus_id = int(request.form.get('bus_id'))
+        new_driver_id = request.form.get('driver_id', type=int)
+        new_status = request.form.get('status')
+        closed_statuses = {'cancelled', 'rejected', 'interrupted', 'no_show', 'completed', 'closed', 'returned', 'archived'}
+        if (new_status or '').lower() not in closed_statuses:
+            from app.routes.missions import check_vehicle_availability, check_driver_availability
+            veh_ok, veh_err = check_vehicle_availability(new_bus_id, dep_time, arr_time, exclude_trip_id=trip.id)
+            if not veh_ok:
+                flash(veh_err, 'danger')
+                return redirect(url_for('admin.edit_trip', id=id))
+            check_drv_id = new_driver_id if 'driver_id' in request.form else trip.driver_id
+            if check_drv_id:
+                drv_ok, drv_err, drv_warn = check_driver_availability(check_drv_id, dep_time, arr_time, exclude_trip_id=trip.id)
+                if not drv_ok:
+                    flash(drv_err, 'danger')
+                    return redirect(url_for('admin.edit_trip', id=id))
+                if drv_warn:
+                    flash(drv_warn, 'warning')
+        if 'driver_id' in request.form:
+            trip.driver_id = new_driver_id if new_driver_id else None
         trip.departure_time = dep_time
         trip.arrival_time = arr_time
         trip.price = float(request.form.get('price'))
         prev_status = trip.status
-        new_status = request.form.get('status')
         trip.status = new_status
         driver_id_val = request.form.get('driver_id', type=int)
         trip.driver_id = driver_id_val if driver_id_val else None
@@ -4621,37 +4654,46 @@ def delete_trip_api(trip_id):
 @login_required
 @admin_required
 def conflict_check():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     bus_id = data.get('bus_id')
+    driver_id = data.get('driver_id')
     departure_str = data.get('departure_time', '')
     arrival_str = data.get('arrival_time', '')
     exclude_trip_id = data.get('exclude_trip_id')
 
-    if not bus_id or not departure_str or not arrival_str:
+    if (not bus_id and not driver_id) or not departure_str or not arrival_str:
         return jsonify({'conflict': False})
 
     try:
-        departure_dt = datetime.strptime(departure_str, '%Y-%m-%dT%H:%M')
-        arrival_dt = datetime.strptime(arrival_str, '%Y-%m-%dT%H:%M')
+        departure_dt = datetime.strptime(departure_str[:16], '%Y-%m-%dT%H:%M')
+        arrival_dt = datetime.strptime(arrival_str[:16], '%Y-%m-%dT%H:%M')
     except Exception:
         db.session.rollback()
         return jsonify({'conflict': False})
 
-    query = Trip.query.filter(
-        Trip.bus_id == bus_id,
-        Trip.is_deleted == False,
-        Trip.status != 'cancelled',
-        Trip.departure_time < arrival_dt,
-        Trip.arrival_time > departure_dt
-    )
-    if exclude_trip_id:
-        query = query.filter(Trip.id != int(exclude_trip_id))
+    from app.routes.missions import check_vehicle_availability, check_driver_availability
+    messages = []
+    vehicle_conflict = None
+    driver_conflict = None
 
-    conflict = query.first()
-    if conflict:
+    if bus_id:
+        veh_ok, veh_err = check_vehicle_availability(int(bus_id), departure_dt, arrival_dt, exclude_trip_id=exclude_trip_id)
+        if not veh_ok and veh_err:
+            vehicle_conflict = veh_err
+            messages.append(veh_err)
+
+    if driver_id:
+        drv_ok, drv_err, _ = check_driver_availability(int(driver_id), departure_dt, arrival_dt, exclude_trip_id=exclude_trip_id)
+        if not drv_ok and drv_err:
+            driver_conflict = drv_err
+            messages.append(drv_err)
+
+    if messages:
         return jsonify({
             'conflict': True,
-            'message': f"Bus déjà assigné: {conflict.route.origin} → {conflict.route.destination} ({conflict.departure_time.strftime('%d/%m %H:%M')}–{conflict.arrival_time.strftime('%H:%M')})"
+            'vehicle_conflict': vehicle_conflict,
+            'driver_conflict': driver_conflict,
+            'message': ' • '.join(messages)
         })
 
     return jsonify({'conflict': False})
