@@ -694,3 +694,4 @@ def settings():
 from app.routes import sa_admins  # noqa: E402,F401
 from app.routes import sa_platform  # noqa: E402,F401
 from app.routes import sa_rental  # noqa: E402,F401
+from app.routes import sa_auth_emails  # noqa: E402,F401

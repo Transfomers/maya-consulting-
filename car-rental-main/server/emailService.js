@@ -11,12 +11,50 @@ try {
   ResendCtor = null;
 }
 
-const DEFAULT_FROM_EMAIL = "3M SERVICES <no-reply@3mservice.shop>";
-const DEFAULT_REPLY_TO = "contact@3mservice.shop";
+const DEFAULT_FROM_EMAIL = "3M Services <support@3mservice.shop>";
+const DEFAULT_REPLY_TO = "support@3mservice.shop";
 const COMPANY_NAME = "3M SERVICES";
 const COMPANY_ADDRESS = "Yaoundé – Nouvelle Route Omnisports, Cameroun";
 const COMPANY_PHONE = "+237 691 78 64 47";
 const COMPANY_WEBSITE = "https://3mservice.shop";
+
+function syncEmailLogToFlask({ email, subject, emailType, status, providerMessageId, errorMessage }) {
+  try {
+    const flaskUrl = new URL(process.env.FLASK_INTERNAL_URL || "http://127.0.0.1:5002");
+    const http = require(flaskUrl.protocol === "https:" ? "https" : "http");
+    const body = JSON.stringify({
+      email,
+      subject,
+      email_type: emailType || "general",
+      status: status || "sent",
+      provider: "resend",
+      provider_message_id: providerMessageId || null,
+      error_message: errorMessage || null,
+    });
+    const headers = {
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength(body),
+    };
+    if (process.env.INTERNAL_API_TOKEN) {
+      headers["X-Internal-Token"] = process.env.INTERNAL_API_TOKEN;
+    }
+    const req = http.request(
+      {
+        hostname: flaskUrl.hostname,
+        port: flaskUrl.port || (flaskUrl.protocol === "https:" ? 443 : 80),
+        path: "/api/internal/email-log",
+        method: "POST",
+        headers,
+        timeout: 4000,
+      },
+      (resp) => resp.resume()
+    );
+    req.on("error", () => {});
+    req.on("timeout", () => req.destroy());
+    req.write(body);
+    req.end();
+  } catch (_) {}
+}
 
 let _client = null;
 let _clientKey = "";
@@ -115,7 +153,7 @@ function buildBaseHtml({ title, body, lang = "fr", preheader = "" }) {
 </html>`;
 }
 
-async function sendTransactionalEmail({ to, subject, html, text, tags }) {
+async function sendTransactionalEmail({ to, subject, html, text, tags, emailType = "general" }) {
   const recipient = String(to || "").trim();
   if (!recipient || !recipient.includes("@")) {
     return { ok: false, id: null, error: "Invalid recipient email" };
@@ -127,6 +165,7 @@ async function sendTransactionalEmail({ to, subject, html, text, tags }) {
       ? "Resend SDK not installed in Express runtime"
       : "RESEND_API_KEY is not configured";
     console.error(`[RESEND] ${err} (to=${recipient}, subject=${subject})`);
+    syncEmailLogToFlask({ email: recipient, subject, emailType, status: "failed", errorMessage: err });
     return { ok: false, id: null, error: err };
   }
 
@@ -149,14 +188,17 @@ async function sendTransactionalEmail({ to, subject, html, text, tags }) {
     if (error) {
       const msg = error.message || JSON.stringify(error);
       console.error(`[RESEND] Delivery error to=${recipient} subject="${subject}": ${msg}`);
+      syncEmailLogToFlask({ email: recipient, subject, emailType, status: "failed", errorMessage: msg });
       return { ok: false, id: null, error: msg };
     }
     const id = data && data.id ? data.id : null;
     console.log(`[RESEND] Delivered to=${recipient} subject="${subject}" id=${id}`);
+    syncEmailLogToFlask({ email: recipient, subject, emailType, status: "sent", providerMessageId: id });
     return { ok: true, id, error: null };
   } catch (err) {
     const msg = err && err.message ? err.message : String(err);
     console.error(`[RESEND] Exception sending to=${recipient} subject="${subject}": ${msg}`);
+    syncEmailLogToFlask({ email: recipient, subject, emailType, status: "failed", errorMessage: msg });
     return { ok: false, id: null, error: msg };
   }
 }
@@ -195,6 +237,7 @@ async function sendVerificationOtpEmail({ to, name, code, lang = "fr", expiresMi
     html: buildBaseHtml({ title: subject, body, lang: l, preheader: `Code: ${code}` }),
     text,
     tags: [{ name: "category", value: "client_email_verification" }],
+    emailType: "registration_verification",
   });
 }
 
@@ -232,6 +275,40 @@ async function sendPasswordResetOtpEmail({ to, name, code, lang = "fr", expiresM
     html: buildBaseHtml({ title: subject, body, lang: l, preheader: `Code: ${code}` }),
     text,
     tags: [{ name: "category", value: "client_password_reset" }],
+    emailType: "password_reset",
+  });
+}
+
+async function sendPasswordChangedEmail({ to, name, lang = "fr" }) {
+  const l = normalizeLang(lang);
+  const safeName = escapeHtml(name || (l === "en" ? "Customer" : "Client"));
+  const nowStr = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  const subject =
+    l === "en"
+      ? "Your password has been changed – 3M SERVICES"
+      : "Votre mot de passe a été modifié – 3M SERVICES";
+  const body =
+    l === "en"
+      ? `<p>Hello <strong>${safeName}</strong>,</p>
+         <p>The password for your <strong>3M SERVICES</strong> account was successfully updated on <strong>${nowStr}</strong>.</p>
+         <div class="notice">For your security, other active sessions have been signed out.</div>
+         <p class="muted">If you did not make this change, contact us immediately at support@3mservice.shop.</p>`
+      : `<p>Bonjour <strong>${safeName}</strong>,</p>
+         <p>Le mot de passe de votre compte <strong>3M SERVICES</strong> a été modifié avec succès le <strong>${nowStr}</strong>.</p>
+         <div class="notice">Par mesure de sécurité, vos autres sessions actives ont été déconnectées.</div>
+         <p class="muted">Si vous n'êtes pas à l'origine de cette modification, contactez immédiatement support@3mservice.shop.</p>`;
+  const text =
+    l === "en"
+      ? `Hello ${name || "Customer"},\n\nYour 3M SERVICES password was updated on ${nowStr}. If you did not do this, contact support@3mservice.shop.`
+      : `Bonjour ${name || "Client"},\n\nVotre mot de passe 3M SERVICES a été modifié le ${nowStr}. Si ce n'est pas vous, contactez support@3mservice.shop.`;
+
+  return sendTransactionalEmail({
+    to,
+    subject,
+    html: buildBaseHtml({ title: subject, body, lang: l }),
+    text,
+    tags: [{ name: "category", value: "password_changed" }],
+    emailType: "password_changed",
   });
 }
 
@@ -239,4 +316,5 @@ module.exports = {
   sendTransactionalEmail,
   sendVerificationOtpEmail,
   sendPasswordResetOtpEmail,
+  sendPasswordChangedEmail,
 };

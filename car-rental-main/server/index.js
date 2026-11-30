@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const {
   sendVerificationOtpEmail,
   sendPasswordResetOtpEmail,
+  sendPasswordChangedEmail,
 } = require("./emailService");
 
 const app = express();
@@ -3409,7 +3410,7 @@ app.post("/api/client/auth/forgot-password", async (req, res) => {
   });
 });
 
-app.post("/api/client/auth/reset-password", (req, res) => {
+app.post("/api/client/auth/reset-password", async (req, res) => {
   const body = req.body || {};
   const email = String(body.email || "").trim().toLowerCase();
   const code = String(body.code || "").trim();
@@ -3447,7 +3448,149 @@ app.post("/api/client/auth/reset-password", (req, res) => {
   // Invalidate existing sessions on password reset
   db.clientSessions = (db.clientSessions || []).filter((s) => s.accountNumber !== customer.accountNumber);
   writeDb(db);
+  await sendPasswordChangedEmail({
+    to: customer.email,
+    name: customer.name || customer.username,
+    lang: customer.language || "fr",
+  });
   res.json({ success: true, message: "Votre mot de passe a été réinitialisé. Vous pouvez vous connecter." });
+});
+
+app.post("/api/client/auth/validate-reset-token", (req, res) => {
+  const body = req.body || {};
+  const email = String(body.email || "").trim().toLowerCase();
+  const code = String(body.code || "").trim();
+  if (!email || !code) {
+    return res.status(400).json({ valid: false, error: "E-mail et code requis." });
+  }
+  const db = readDb();
+  const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
+  if (!customer || !customer.resetCodeHash || customer.resetCodeExpiresAt < Date.now()) {
+    return res.status(400).json({ valid: false, error: "Code de réinitialisation invalide ou expiré." });
+  }
+  if (sha256Hex(code) !== customer.resetCodeHash) {
+    return res.status(400).json({ valid: false, error: "Code de réinitialisation incorrect." });
+  }
+  return res.json({ valid: true });
+});
+
+app.post("/api/client/auth/change-email", async (req, res) => {
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: "Authentification requise." });
+  const newEmail = String((req.body || {}).newEmail || (req.body || {}).email || "").trim().toLowerCase().slice(0, 160);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail)) {
+    return res.status(400).json({ error: "Veuillez saisir une nouvelle adresse e-mail valide." });
+  }
+  const db = readDb();
+  const h = sha256Hex(token);
+  const sess = (db.clientSessions || []).find((s) => s.tokenHash === h && s.expiresAtMs > Date.now());
+  if (!sess) return res.status(401).json({ error: "Session expirée ou invalide." });
+  const customer = (db.customers || []).find(
+    (c) => c.accountNumber === sess.accountNumber || c.id === sess.customerId
+  );
+  if (!customer) return res.status(404).json({ error: "Compte introuvable." });
+
+  const duplicate = (db.customers || []).find(
+    (c) => c.id !== customer.id && String(c.email || "").trim().toLowerCase() === newEmail
+  );
+  if (duplicate) {
+    return res.status(409).json({ error: "Cette adresse e-mail est déjà utilisée par un autre compte." });
+  }
+
+  const rate = checkClientOtpRateLimit(customer.verificationSendHistory);
+  if (!rate.allowed) {
+    return res.status(429).json({
+      error: `Veuillez patienter ${rate.retryAfterSeconds} secondes avant de changer d'adresse.`,
+      retryAfterSeconds: rate.retryAfterSeconds,
+    });
+  }
+
+  const nowMs = Date.now();
+  const code = generateSecure6DigitOtp();
+  customer.email = newEmail;
+  customer.emailVerified = false;
+  customer.verificationCodeHash = sha256Hex(code);
+  customer.verificationCodeExpiresAt = nowMs + 15 * 60 * 1000;
+  customer.verificationAttempts = 0;
+  customer.verificationSendHistory = [...rate.recent, nowMs];
+  customer.updatedAt = new Date(nowMs).toISOString();
+  writeDb(db);
+
+  const emailResult = await sendVerificationOtpEmail({
+    to: newEmail,
+    name: customer.name || customer.username,
+    code,
+    lang: (req.body || {}).language || customer.language || "fr",
+    expiresMinutes: 15,
+  });
+
+  res.json({
+    success: true,
+    emailSent: Boolean(emailResult && emailResult.ok),
+    client: sanitizeClientPublic(customer),
+    message: "Adresse e-mail mise à jour. Un nouveau code de vérification a été envoyé.",
+  });
+});
+
+app.post("/api/client/auth/change-password", async (req, res) => {
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: "Authentification requise." });
+  const body = req.body || {};
+  const currentPassword = String(body.currentPassword || "");
+  const newPassword = String(body.newPassword || "");
+  const confirmPassword = String(body.confirmPassword || "");
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: "Le mot de passe actuel et le nouveau mot de passe sont requis." });
+  }
+  if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+    return res.status(400).json({ error: "Le nouveau mot de passe doit contenir au moins 8 caractères avec des lettres et des chiffres." });
+  }
+  if (confirmPassword && newPassword !== confirmPassword) {
+    return res.status(400).json({ error: "Les deux nouveaux mots de passe ne correspondent pas." });
+  }
+
+  const db = readDb();
+  const h = sha256Hex(token);
+  const sess = (db.clientSessions || []).find((s) => s.tokenHash === h && s.expiresAtMs > Date.now());
+  if (!sess) return res.status(401).json({ error: "Session expirée ou invalide." });
+  const customer = (db.customers || []).find(
+    (c) => c.accountNumber === sess.accountNumber || c.id === sess.customerId
+  );
+  if (!customer) return res.status(404).json({ error: "Compte introuvable." });
+
+  const currentValid = customer.passwordHash
+    ? verifyClientPassword(currentPassword, customer.passwordHash)
+    : (customer.password && String(customer.password) === currentPassword);
+
+  if (!currentValid) {
+    return res.status(400).json({ error: "Le mot de passe actuel est incorrect." });
+  }
+  if (currentPassword === newPassword) {
+    return res.status(400).json({ error: "Le nouveau mot de passe doit être différent de l'actuel." });
+  }
+
+  customer.passwordHash = hashClientPassword(newPassword);
+  delete customer.password;
+  customer.updatedAt = new Date().toISOString();
+  // Keep current session active; invalidate all other sessions for this user
+  db.clientSessions = (db.clientSessions || []).filter(
+    (s) => s.accountNumber !== customer.accountNumber || s.tokenHash === h
+  );
+  writeDb(db);
+
+  if (customer.email) {
+    await sendPasswordChangedEmail({
+      to: customer.email,
+      name: customer.name || customer.username,
+      lang: customer.language || "fr",
+    });
+  }
+
+  res.json({
+    success: true,
+    message: "Votre mot de passe a été modifié avec succès.",
+  });
 });
 
 // Public client profile sync (create / update personal info + avatar + notification prefs across customers, existing chats & bookings)

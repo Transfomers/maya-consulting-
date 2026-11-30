@@ -312,6 +312,8 @@ def create_app():
             ensure_identity_schema(db.engine)
             from app.services.rental_schema import ensure_rental_schema
             ensure_rental_schema(db.engine)
+            from app.services.email_service import ensure_email_schema
+            ensure_email_schema(db.engine)
             from app.services.permissions import seed_roles
             seed_roles(db.engine)
             try:   # identifiants permanents des clients existants + fils de discussion déjà présents

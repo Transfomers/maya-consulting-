@@ -102,7 +102,10 @@ function App() {
         <Route path="messages" element={<ChatPage />} />
         <Route path="client/login" element={<ClientAuthPage mode="login" />} />
         <Route path="client/register" element={<ClientAuthPage mode="register" />} />
+        <Route path="client/verify-email" element={<ClientAuthPage mode="verify" />} />
         <Route path="client/forgot-password" element={<ClientAuthPage mode="forgot" />} />
+        <Route path="client/reset-password" element={<ClientAuthPage mode="reset" />} />
+        <Route path="client/change-password" element={<ClientAuthPage mode="change-password" />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/:tab" element={<AccountPage />} />
         {/* Admin routes forward strictly to the dedicated Flask Admin Portal */}

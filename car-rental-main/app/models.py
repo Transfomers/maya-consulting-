@@ -1185,14 +1185,39 @@ class EmailLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     email = db.Column(db.String(120), nullable=False)
+    email_type = db.Column(db.String(60), nullable=True, default='general')
     subject = db.Column(db.String(200), nullable=False)
-    status = db.Column(db.String(20), default='pending') # pending, sent, failed
+    provider = db.Column(db.String(30), nullable=True, default='resend')
+    provider_message_id = db.Column(db.String(120), nullable=True, index=True)
+    status = db.Column(db.String(20), default='pending') # queued, sent, delivered, bounced, failed
     error_message = db.Column(db.Text, nullable=True)
     sent_at = db.Column(db.DateTime, nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def __repr__(self):
         return f'<EmailLog {self.id} to {self.email} ({self.status})>'
+
+
+class EmailTemplate(db.Model):
+    __tablename__ = 'email_template'
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(60), nullable=False, index=True)
+    lang = db.Column(db.String(5), nullable=False, default='fr')
+    name = db.Column(db.String(120), nullable=False)
+    subject = db.Column(db.String(255), nullable=False)
+    body_html = db.Column(db.Text, nullable=False)
+    body_text = db.Column(db.Text, nullable=True)
+    updated_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint('slug', 'lang', name='uq_email_template_slug_lang'),
+    )
+
+    def __repr__(self):
+        return f'<EmailTemplate {self.slug} ({self.lang})>'
 
 class TicketQRCode(db.Model):
     id = db.Column(db.Integer, primary_key=True)

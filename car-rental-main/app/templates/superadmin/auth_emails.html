@@ -1,0 +1,532 @@
+{% extends "superadmin/_layout.html" %}
+{% block title %}Authentification & E-mails — Super Admin 3M SERVICES{% endblock %}
+{% block header_title %}Authentification & E-mails (Resend){% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Authentification &amp; Gestion des E-mails</h1>
+    <p class="text-muted small mb-0">Super Admin → Paramètres → Authentification &amp; E-mails · Fournisseur transactionnel <strong>Resend</strong></p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {% if provider.connected %}
+      <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+        <i class="bi bi-check-circle-fill me-1"></i> Resend connecté ({{ provider.verified_domain }})
+      </span>
+    {% else %}
+      <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> Resend non configuré
+      </span>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Navigation Tabs -->
+<ul class="nav nav-tabs mb-4" role="tablist">
+  <li class="nav-item">
+    <a class="nav-link {% if tab == 'provider' %}active fw-semibold{% endif %}" href="{{ url_for('superadmin.auth_emails', tab='provider') }}">
+      <i class="bi bi-plug me-1"></i> Fournisseur Resend
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab == 'templates' %}active fw-semibold{% endif %}" href="{{ url_for('superadmin.auth_emails', tab='templates') }}">
+      <i class="bi bi-file-earmark-richtext me-1"></i> Modèles d'e-mails
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab == 'activity' %}active fw-semibold{% endif %}" href="{{ url_for('superadmin.auth_emails', tab='activity') }}">
+      <i class="bi bi-envelope-paper me-1"></i> Activité e-mails
+      <span class="badge bg-secondary ms-1">{{ email_stats.total }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab == 'invitations' %}active fw-semibold{% endif %}" href="{{ url_for('superadmin.auth_emails', tab='invitations') }}">
+      <i class="bi bi-person-plus me-1"></i> Invitations admins
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab == 'security' %}active fw-semibold{% endif %}" href="{{ url_for('superadmin.auth_emails', tab='security') }}">
+      <i class="bi bi-shield-lock me-1"></i> Sécurité auth
+    </a>
+  </li>
+</ul>
+
+{% if tab == 'provider' %}
+<!-- SECTION A: EMAIL PROVIDER CONFIGURATION -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-transparent border-bottom py-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-broadcast me-2 text-danger"></i>Configuration du fournisseur Resend</h2>
+      </div>
+      <div class="card-body">
+        <table class="table table-sm align-middle mb-0">
+          <tbody>
+            <tr>
+              <th class="text-muted fw-semibold" style="width:42%;">Fournisseur</th>
+              <td><strong>{{ provider.provider }}</strong></td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Statut de connexion</th>
+              <td>
+                {% if provider.connected %}
+                  <span class="badge bg-success">Connecté &amp; opérationnel</span>
+                {% else %}
+                  <span class="badge bg-danger">Déconnecté</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Domaine d'envoi vérifié</th>
+              <td><code>{{ provider.verified_domain }}</code></td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Expéditeur (RESEND_FROM_EMAIL)</th>
+              <td><code>{{ provider.from_email }}</code></td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Clé API (RESEND_API_KEY)</th>
+              <td>
+                {% if provider.api_key_configured %}
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    <i class="bi bi-lock-fill me-1"></i> Configurée côté serveur (jamais exposée)
+                  </span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger">Absente (.env)</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Webhook Resend (Svix)</th>
+              <td>
+                <code>/api/webhooks/resend</code>
+                {% if provider.webhook_secret_configured %}
+                  <span class="badge bg-success ms-2">Signature activée</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark ms-2">RESEND_WEBHOOK_SECRET à définir</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Dernier test réussi</th>
+              <td>
+                {% if last_test_at %}
+                  <strong>{{ last_test_at }}</strong> → {{ last_test_recipient }}
+                  {% if last_test_id %}<div class="small text-muted">ID : <code>{{ last_test_id }}</code></div>{% endif %}
+                {% elif last_success %}
+                  <strong>{{ last_success.created_at.strftime('%d/%m/%Y %H:%M') }}</strong> → {{ last_success.email }}
+                {% else %}
+                  <span class="text-muted">Aucun test enregistré</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <th class="text-muted fw-semibold">Dernière erreur de livraison</th>
+              <td>
+                {% if last_error %}
+                  <span class="text-danger small">{{ last_error.created_at.strftime('%d/%m/%Y %H:%M') }} — {{ last_error.error_message or last_error.status }}</span>
+                {% else %}
+                  <span class="text-success small">Aucune erreur enregistrée</span>
+                {% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-transparent border-bottom py-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-send-check me-2 text-danger"></i>Envoyer un e-mail de test réel</h2>
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">Vérifie la livraison en direct via l'API Resend avec l'expéditeur <code>{{ provider.from_email }}</code>.</p>
+        <form method="post" action="{{ url_for('superadmin.auth_emails_send_test') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="test_email">Adresse destinataire</label>
+            <input type="email" id="test_email" name="test_email" class="form-control" required value="{{ current_user.email }}" placeholder="admin@3mservice.shop">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="test_lang">Langue du message</label>
+            <select id="test_lang" name="lang" class="form-select">
+              <option value="fr">Français (FR)</option>
+              <option value="en">English (EN)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-danger w-100 fw-semibold">
+            <i class="bi bi-send me-1"></i> Envoyer un e-mail de test
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif tab == 'templates' %}
+<!-- SECTION B: EMAIL TEMPLATES -->
+<div class="row g-4">
+  <div class="col-lg-3">
+    <div class="list-group shadow-sm">
+      {% for slug, meta in template_meta.items() %}
+        <a href="{{ url_for('superadmin.auth_emails', tab='templates', slug=slug, lang=tpl_lang) }}"
+           class="list-group-item list-group-item-action {% if slug == tpl_slug %}active bg-danger border-danger{% endif %}">
+          <div class="fw-semibold small">{{ meta.label_fr }}</div>
+          <div class="small opacity-75">{{ meta.label_en }}</div>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-9">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-transparent border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 class="h6 fw-bold mb-0">{{ active_template_meta.label_fr }} / {{ active_template_meta.label_en }}</h2>
+          <span class="small text-muted">
+            {% if active_template.is_custom %}Personnalisé{% else %}Modèle par défaut{% endif %}
+          </span>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Langue">
+          <a href="{{ url_for('superadmin.auth_emails', tab='templates', slug=tpl_slug, lang='fr') }}"
+             class="btn {% if tpl_lang == 'fr' %}btn-danger{% else %}btn-outline-secondary{% endif %}">FR</a>
+          <a href="{{ url_for('superadmin.auth_emails', tab='templates', slug=tpl_slug, lang='en') }}"
+             class="btn {% if tpl_lang == 'en' %}btn-danger{% else %}btn-outline-secondary{% endif %}">EN</a>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="alert alert-light border small mb-3">
+          <strong>Variables autorisées :</strong>
+          {% for v in active_template_meta.variables %}
+            <code class="me-2">{{"{{"}}{{ v }}{{"}}"}}</code>
+          {% endfor %}
+        </div>
+
+        <form method="post" action="{{ url_for('superadmin.auth_emails_template_save') }}" id="tplForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="slug" value="{{ tpl_slug }}">
+          <input type="hidden" name="lang" value="{{ tpl_lang }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="tplSubject">Objet de l'e-mail</label>
+            <input type="text" id="tplSubject" name="subject" class="form-control" required maxlength="255" value="{{ active_template.subject }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="tplBody">Contenu HTML sécurisé</label>
+            <textarea id="tplBody" name="body_html" rows="8" class="form-control font-monospace small" required>{{ active_template.body_html }}</textarea>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-danger fw-semibold"><i class="bi bi-save me-1"></i> Enregistrer</button>
+            <button type="button" class="btn btn-outline-primary" id="btnLivePreview"><i class="bi bi-eye me-1"></i> Actualiser l'aperçu</button>
+          </div>
+        </form>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+          <form method="post" action="{{ url_for('superadmin.auth_emails_template_test') }}" class="d-flex gap-2 flex-grow-1" style="max-width:460px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="slug" value="{{ tpl_slug }}">
+            <input type="hidden" name="lang" value="{{ tpl_lang }}">
+            <input type="email" name="test_email" class="form-control form-control-sm" value="{{ current_user.email }}" required placeholder="destinataire@3mservice.shop">
+            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-send me-1"></i> Tester ce modèle</button>
+          </form>
+
+          {% if active_template.is_custom %}
+          <form method="post" action="{{ url_for('superadmin.auth_emails_template_reset') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="slug" value="{{ tpl_slug }}">
+            <input type="hidden" name="lang" value="{{ tpl_lang }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Réinitialiser par défaut</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Branded Preview -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent border-bottom py-2 d-flex justify-content-between align-items-center">
+        <span class="small fw-bold"><i class="bi bi-window me-1"></i> Aperçu rendu (<span id="previewSubject">{{ active_preview.subject }}</span>)</span>
+      </div>
+      <div class="card-body p-0">
+        <iframe id="previewFrame" title="Aperçu e-mail" style="width:100%;height:460px;border:0;" srcdoc="{{ active_preview.html|e }}"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('btnLivePreview')?.addEventListener('click', async function() {
+  const res = await fetch('{{ url_for("superadmin.auth_emails_template_preview") }}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      slug: '{{ tpl_slug }}',
+      lang: '{{ tpl_lang }}',
+      subject: document.getElementById('tplSubject').value,
+      body_html: document.getElementById('tplBody').value
+    })
+  });
+  const data = await res.json();
+  if (data.html) {
+    document.getElementById('previewSubject').textContent = data.subject || '';
+    document.getElementById('previewFrame').srcdoc = data.html;
+  }
+});
+</script>
+
+{% elif tab == 'activity' %}
+<!-- SECTION C: EMAIL ACTIVITY -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Total</div><div class="h4 fw-bold mb-0">{{ email_stats.total }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Envoyés</div><div class="h4 fw-bold text-primary mb-0">{{ email_stats.sent }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Délivrés (Webhook)</div><div class="h4 fw-bold text-success mb-0">{{ email_stats.delivered }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted">Échoués / Rebondis</div><div class="h4 fw-bold text-danger mb-0">{{ email_stats.failed + email_stats.bounced }}</div></div></div>
+</div>
+
+<form method="get" action="{{ url_for('superadmin.auth_emails') }}" class="card border-0 shadow-sm p-3 mb-4">
+  <input type="hidden" name="tab" value="activity">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Destinataire</label>
+      <input type="text" name="recipient" class="form-control form-control-sm" value="{{ filters.recipient }}" placeholder="email@domaine.com">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Type d'e-mail</label>
+      <select name="email_type" class="form-select form-select-sm">
+        <option value="">Tous les types</option>
+        {% for slug, meta in template_meta.items() %}
+          <option value="{{ slug }}" {% if filters.email_type == slug %}selected{% endif %}>{{ meta.label_fr }}</option>
+        {% endfor %}
+        <option value="test_email" {% if filters.email_type == 'test_email' %}selected{% endif %}>Test Resend</option>
+        <option value="general" {% if filters.email_type == 'general' %}selected{% endif %}>Général</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Statut</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">Tous</option>
+        <option value="queued" {% if filters.status == 'queued' %}selected{% endif %}>En file (Queued)</option>
+        <option value="sent" {% if filters.status == 'sent' %}selected{% endif %}>Envoyé (Sent)</option>
+        <option value="delivered" {% if filters.status == 'delivered' %}selected{% endif %}>Délivré (Delivered)</option>
+        <option value="bounced" {% if filters.status == 'bounced' %}selected{% endif %}>Rebondi (Bounced)</option>
+        <option value="failed" {% if filters.status == 'failed' %}selected{% endif %}>Échoué (Failed)</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Date</label>
+      <input type="date" name="date" class="form-control form-control-sm" value="{{ filters.date }}">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-danger flex-grow-1">Filtrer</button>
+      <a href="{{ url_for('superadmin.auth_emails', tab='activity') }}" class="btn btn-sm btn-outline-secondary">×</a>
+    </div>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Destinataire</th>
+          <th>Type</th>
+          <th>Objet</th>
+          <th>ID Resend</th>
+          <th>Statut</th>
+          <th>Raison d'échec</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in activity_rows %}
+          {% set st_label, st_color = status_badges.get(row.status, (row.status, 'secondary')) %}
+          <tr>
+            <td class="text-nowrap">{{ row.created_at.strftime('%d/%m/%Y %H:%M') if row.created_at else '—' }}</td>
+            <td><strong>{{ row.email }}</strong></td>
+            <td><span class="badge bg-light text-dark border">{{ row.email_type or 'general' }}</span></td>
+            <td>{{ row.subject }}</td>
+            <td>{% if row.provider_message_id %}<code class="small">{{ row.provider_message_id[:20] }}…</code>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td><span class="badge bg-{{ st_color }}">{{ st_label }}</span></td>
+            <td class="text-danger">{{ row.error_message or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">Aucun e-mail enregistré pour ces critères.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == 'invitations' %}
+<!-- SECTION D: ADMINISTRATOR INVITATIONS -->
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent border-bottom py-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-plus-fill me-2 text-danger"></i>Inviter un administrateur</h2>
+      </div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('superadmin.auth_emails_invite_create') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Nom complet</label>
+            <input type="text" name="real_name" class="form-control form-control-sm" required placeholder="Ex: Paul Manager">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Adresse e-mail</label>
+            <input type="email" name="email" class="form-control form-control-sm" required placeholder="nom@3mservice.shop">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Téléphone</label>
+            <input type="text" name="phone" class="form-control form-control-sm" placeholder="+237 6XX XX XX XX">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Rôle attribué</label>
+            <select name="role" class="form-select form-select-sm" required>
+              {% for r in assignable_roles %}
+                <option value="{{ r }}">{{ roles.get(r, r) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold d-block">Modules autorisés</label>
+            <div class="d-flex flex-column gap-1">
+              {% for mod_key, mod_label in modules.items() %}
+                <label class="form-check small">
+                  <input type="checkbox" class="form-check-input" name="modules" value="{{ mod_key }}" checked>
+                  <span class="form-check-label">{{ mod_label }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold">
+            <i class="bi bi-envelope-arrow-up me-1"></i> Créer et envoyer l'invitation
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent border-bottom py-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2"></i>Suivi des invitations &amp; activations</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead>
+            <tr>
+              <th>Administrateur</th>
+              <th>Rôle</th>
+              <th>Statut</th>
+              <th>Expiration</th>
+              <th>Activation</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in invitations %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ inv.user.real_name or inv.user.username }}</div>
+                <div class="text-muted">{{ inv.user.email }}</div>
+              </td>
+              <td>{{ roles.get(inv.user.role, inv.user.role) }}</td>
+              <td>
+                {% if inv.status == 'activated' %}
+                  <span class="badge bg-success">Activé</span>
+                {% elif inv.status == 'pending' %}
+                  <span class="badge bg-primary">Invitation envoyée</span>
+                {% elif inv.status == 'expired' %}
+                  <span class="badge bg-warning text-dark">Expirée</span>
+                {% else %}
+                  <span class="badge bg-secondary">Révoquée</span>
+                {% endif %}
+              </td>
+              <td>{{ inv.expires_at.strftime('%d/%m/%Y %H:%M') if inv.expires_at else '—' }}</td>
+              <td>{{ inv.activated_at.strftime('%d/%m/%Y %H:%M') if inv.activated_at else 'En attente' }}</td>
+              <td class="text-end text-nowrap">
+                {% if inv.user.id != current_user.id and inv.user.role != 'super_admin' %}
+                  <form method="post" action="{{ url_for('superadmin.auth_emails_invite_resend', uid=inv.user.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-xs btn-outline-primary" title="Renvoyer l'invitation">Renvoyer</button>
+                  </form>
+                  {% if inv.status != 'revoked' %}
+                  <form method="post" action="{{ url_for('superadmin.auth_emails_invite_revoke', uid=inv.user.id) }}" class="d-inline ms-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-xs btn-outline-danger" title="Révoquer">Révoquer</button>
+                  </form>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif tab == 'security' %}
+<!-- SECTION E: AUTHENTICATION SECURITY SETTINGS -->
+<div class="card border-0 shadow-sm" style="max-width:760px;">
+  <div class="card-header bg-transparent border-bottom py-3">
+    <h2 class="h6 fw-bold mb-0"><i class="bi bi-shield-lock-fill me-2 text-danger"></i>Paramètres de sécurité d'authentification</h2>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('superadmin.auth_emails_security_save') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Expiration OTP (minutes)</label>
+          <input type="number" name="otp_expiry_minutes" class="form-control" min="3" max="60" value="{{ sec.otp_expiry_minutes }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Délai renvoi OTP (secondes)</label>
+          <input type="number" name="otp_resend_cooldown_seconds" class="form-control" min="15" max="300" value="{{ sec.otp_resend_cooldown_seconds }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Tentatives OTP max</label>
+          <input type="number" name="otp_max_attempts" class="form-control" min="3" max="10" value="{{ sec.otp_max_attempts }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Longueur min. mot de passe</label>
+          <input type="number" name="password_min_length" class="form-control" min="8" max="24" value="{{ sec.password_min_length }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Échecs connexion max</label>
+          <input type="number" name="login_max_failures" class="form-control" min="3" max="20" value="{{ sec.login_max_failures }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Verrouillage (minutes)</label>
+          <input type="number" name="login_lock_minutes" class="form-control" min="5" max="120" value="{{ sec.login_lock_minutes }}">
+        </div>
+      </div>
+
+      <hr class="my-4">
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" id="pwNum" name="password_require_number" value="1" {% if sec.password_require_number %}checked{% endif %}>
+        <label class="form-check-label small" for="pwNum">Exiger au moins un chiffre dans le mot de passe</label>
+      </div>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" id="pwSpec" name="password_require_special" value="1" {% if sec.password_require_special %}checked{% endif %}>
+        <label class="form-check-label small" for="pwSpec">Exiger au moins un caractère spécial (!@#$...)</label>
+      </div>
+      <div class="form-check form-switch mb-4">
+        <input class="form-check-input" type="checkbox" id="reqVerif" name="require_email_verification" value="1" {% if sec.require_email_verification %}checked{% endif %}>
+        <label class="form-check-label small" for="reqVerif">Exiger la vérification de l'adresse e-mail par OTP à l'inscription</label>
+      </div>
+
+      <button type="submit" class="btn btn-danger fw-semibold">
+        <i class="bi bi-check2-circle me-1"></i> Enregistrer la politique de sécurité
+      </button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -68,3 +68,36 @@ def client_message():
             from app import db
             db.session.rollback()
     return jsonify(out)
+
+
+@internal_bp.route('/api/internal/email-log', methods=['POST'])
+def internal_email_log():
+    """Enregistre dans EmailLog un e-mail envoyé par le backend Express (client portal)."""
+    if not _authorized():
+        return jsonify({'error': 'Non autorisé'}), 403
+    data = request.get_json(silent=True) or {}
+    from app.services.email_service import record_external_email_log
+    log_id = record_external_email_log(
+        email=data.get('email', ''),
+        subject=data.get('subject', ''),
+        email_type=data.get('email_type', 'general'),
+        status=data.get('status', 'sent'),
+        provider_message_id=data.get('provider_message_id'),
+        error_message=data.get('error_message'),
+        provider=data.get('provider', 'resend'),
+    )
+    return jsonify({'success': True, 'log_id': log_id})
+
+
+@internal_bp.route('/api/webhooks/resend', methods=['POST'])
+def resend_webhook():
+    """Webhook Resend (vérifié par signature Svix HMAC-SHA256) mettant à jour EmailLog."""
+    from app.services.email_service import verify_resend_webhook_signature, process_resend_webhook_event
+    raw_body = request.get_data(cache=False)
+    valid, reason = verify_resend_webhook_signature(raw_body, request.headers)
+    if not valid:
+        current_app.logger.warning('[RESEND WEBHOOK] Rejected: %s', reason)
+        return jsonify({'error': reason}), 401
+    payload = request.get_json(silent=True) or {}
+    result = process_resend_webhook_event(payload)
+    return jsonify({'success': True, **result}), 200
