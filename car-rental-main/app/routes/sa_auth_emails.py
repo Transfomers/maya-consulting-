@@ -363,7 +363,6 @@ def auth_emails_invite_create():
         account_status="invited",
         is_verified=True,
         admin_modules=json.dumps(selected_modules) if selected_modules else None,
-        created_by_id=current_user.id,
     )
     user.set_password(secrets.token_urlsafe(24))
     db.session.add(user)
