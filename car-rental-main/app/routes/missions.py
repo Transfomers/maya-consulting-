@@ -2160,7 +2160,7 @@ def qa_create_apartment():
 
     title = (request.form.get('title') or '').strip()
     apt_type = (request.form.get('type') or 'Appartement VIP').strip()
-    location = (request.form.get('location') or 'Yaoundé — Tsinga (Face FECAFOOT)').strip()
+    location = (request.form.get('location') or 'Yaoundé – Nouvelle Route Omnisports').strip()
     rooms = (request.form.get('rooms') or '2 Chambres + Salon').strip()
     price = request.form.get('price', type=float) or 50000.0
     status = (request.form.get('status') or 'Disponible').strip()

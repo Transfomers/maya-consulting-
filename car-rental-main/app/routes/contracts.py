@@ -74,7 +74,7 @@ EXPIRY_WARNING_DAYS = 7
 
 COMPANY = {
     'name': '3M SERVICES',
-    'address': 'Omnisports, face Pharmacie Le Bon Berger, Yaoundé, Cameroun',
+    'address': 'Yaoundé – Nouvelle Route Omnisports, Cameroun',
     'phone': '+237 691 78 64 47',
     'email': 'contact@3mservice.shop',
 }
