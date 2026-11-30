@@ -39,7 +39,7 @@ class MasterAuditTestCase(unittest.TestCase):
         db.create_all()
 
         # Seed minimal test fixtures in memory DB
-        cls.agency = Agency(name='3M Test', address='Yaoundé – Nouvelle Route Omnisports', phone='691786447', email='contact@3mservice.shop')
+        cls.agency = Agency(name='3M Test', city='Yaoundé', address='Yaoundé – Nouvelle Route Omnisports', phone='691786447', email='contact@3mservice.shop')
         db.session.add(cls.agency)
         db.session.flush()
 
