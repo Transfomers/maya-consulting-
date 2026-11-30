@@ -1675,7 +1675,7 @@
                     {% if shell.missions_open %}<span class="sidebar-badge">{{ shell.missions_open }}</span>{% endif %}
                 </a>
                 {% endif %}
-                {% if has_perm(current_user, 'bookings.view') %}
+                {% if has_perm(current_user, 'bookings.view') and 'lor_admin.index' in view_functions %}
                 <a href="{{ url_for('lor_admin.index') }}" class="sidebar-nav-item {% if request.blueprint == 'lor_admin' %}active{% endif %}" title="LOR — Courses & locations">
                     <i class="bi bi-taxi-front"></i>
                     <span class="sidebar-text">LOR App</span>
