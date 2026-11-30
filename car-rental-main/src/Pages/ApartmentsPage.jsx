@@ -60,14 +60,45 @@ function ApartmentsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeModalApartment, setActiveModalApartment] = useState(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [cardPhotoIdx, setCardPhotoIdx] = useState({});
+  const [touchStartX, setTouchStartX] = useState(null);
   const [stayForm, setStayForm] = useState({ checkIn: "", checkOut: "", guestName: "", guestPhone: "" });
+
+  const getApartmentPhotos = (apt) => {
+    const out = [];
+    const seen = new Set();
+    const pushUrl = (url, category = "", caption = "") => {
+      const clean = String(url || "").trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      out.push({ url: clean, category, caption });
+    };
+    if (Array.isArray(apt?.gallery) && apt.gallery.length > 0) {
+      apt.gallery.forEach((g) => {
+        if (typeof g === "string") pushUrl(g);
+        else if (g && g.url) pushUrl(g.url, g.category || "", g.caption || "");
+      });
+    }
+    if (Array.isArray(apt?.images) && apt.images.length > 0) {
+      apt.images.forEach((u) => pushUrl(u));
+    }
+    if (out.length === 0) {
+      pushUrl(apt?.image || "/Asset/appartements/appartement-meuble-suite-parentale.webp", "Vue principale");
+    }
+    return out;
+  };
   const [stayFeedback, setStayFeedback] = useState(null);
   const [staySubmitting, setStaySubmitting] = useState(false);
 
-  // Fenêtre détail : Échap pour fermer + page figée derrière
+  // Fenêtre détail : Échap pour fermer, flèches pour défiler les photos + page figée derrière
   useEffect(() => {
     if (!activeModalApartment) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") setActiveModalApartment(null); };
+    const totalPhotos = getApartmentPhotos(activeModalApartment).length;
+    const onKey = (e) => {
+      if (e.key === "Escape") setActiveModalApartment(null);
+      else if (totalPhotos > 1 && e.key === "ArrowRight") setActivePhotoIdx((i) => (i + 1) % totalPhotos);
+      else if (totalPhotos > 1 && e.key === "ArrowLeft") setActivePhotoIdx((i) => (i - 1 + totalPhotos) % totalPhotos);
+    };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
@@ -77,9 +108,9 @@ function ApartmentsPage() {
     };
   }, [activeModalApartment]);
 
-  const openApartmentModal = (apt) => {
+  const openApartmentModal = (apt, initialIdx = 0) => {
     setActiveModalApartment(apt);
-    setActivePhotoIdx(0);
+    setActivePhotoIdx(initialIdx || 0);
     setStayFeedback(null);
     const current = getCurrentClient();
     setStayForm({
@@ -331,15 +362,40 @@ function ApartmentsPage() {
           {/* Minimalist E-Commerce Apartments Grid */}
           <div className="ecom-grid">
             {filteredApartments.map((apt) => {
-              const displayImg =
-                apt.image || "/Asset/appartements/appartement-meuble-suite-parentale.webp";
+              const photoList = getApartmentPhotos(apt);
+              const curIdx = (cardPhotoIdx[apt.id] || 0) % photoList.length;
+              const curPhoto = photoList[curIdx] || photoList[0];
+              const displayImg = curPhoto?.url || "/Asset/appartements/appartement-meuble-suite-parentale.webp";
+              const goPrev = (e) => {
+                if (e) e.stopPropagation();
+                setCardPhotoIdx((prev) => ({ ...prev, [apt.id]: (curIdx - 1 + photoList.length) % photoList.length }));
+              };
+              const goNext = (e) => {
+                if (e) e.stopPropagation();
+                setCardPhotoIdx((prev) => ({ ...prev, [apt.id]: (curIdx + 1) % photoList.length }));
+              };
 
               return (
                 <div key={apt.id} className="listing-card">
-                  <div className="listing-card__img">
+                  <div
+                    className="listing-card__img"
+                    style={{ position: "relative", cursor: "pointer" }}
+                    onClick={() => openApartmentModal(apt, curIdx)}
+                    onTouchStart={(e) => setTouchStartX(e.touches?.[0]?.clientX ?? null)}
+                    onTouchEnd={(e) => {
+                      if (touchStartX === null || photoList.length <= 1) return;
+                      const endX = e.changedTouches?.[0]?.clientX;
+                      if (typeof endX === "number") {
+                        const dx = endX - touchStartX;
+                        if (dx > 40) goPrev();
+                        else if (dx < -40) goNext();
+                      }
+                      setTouchStartX(null);
+                    }}
+                  >
                     <img
                       src={displayImg}
-                      alt={apt.title}
+                      alt={curPhoto?.caption || apt.title}
                       loading="lazy"
                       onError={(e) => {
                         e.target.src = "/Asset/appartements/appartement-meuble-suite-parentale.webp";
@@ -352,6 +408,113 @@ function ApartmentsPage() {
                     >
                       {apt.status || "Disponible"}
                     </span>
+                    {photoList.length > 1 && (
+                      <>
+                        <span
+                          style={{
+                            position: "absolute",
+                            top: "1rem",
+                            left: "1rem",
+                            background: "rgba(15, 23, 42, 0.72)",
+                            color: "#fff",
+                            fontSize: "1.15rem",
+                            fontWeight: 600,
+                            padding: "0.3rem 0.75rem",
+                            borderRadius: "999px",
+                            zIndex: 3,
+                            pointerEvents: "none"
+                          }}
+                        >
+                          <i className="fa-regular fa-images" style={{ marginRight: "0.4rem" }}></i>
+                          {curIdx + 1} / {photoList.length}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={lang === "fr" ? "Photo précédente" : "Previous photo"}
+                          onClick={goPrev}
+                          style={{
+                            position: "absolute",
+                            left: "0.8rem",
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            width: "3.2rem",
+                            height: "3.2rem",
+                            borderRadius: "50%",
+                            border: "none",
+                            background: "rgba(15, 23, 42, 0.62)",
+                            color: "#fff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                            zIndex: 3
+                          }}
+                        >
+                          <i className="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={lang === "fr" ? "Photo suivante" : "Next photo"}
+                          onClick={goNext}
+                          style={{
+                            position: "absolute",
+                            right: "0.8rem",
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            width: "3.2rem",
+                            height: "3.2rem",
+                            borderRadius: "50%",
+                            border: "none",
+                            background: "rgba(15, 23, 42, 0.62)",
+                            color: "#fff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                            zIndex: 3
+                          }}
+                        >
+                          <i className="fa-solid fa-chevron-right"></i>
+                        </button>
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            position: "absolute",
+                            bottom: "0.9rem",
+                            left: "50%",
+                            transform: "translateX(-50%)",
+                            display: "flex",
+                            gap: "0.45rem",
+                            zIndex: 3,
+                            background: "rgba(15, 23, 42, 0.45)",
+                            padding: "0.35rem 0.65rem",
+                            borderRadius: "999px",
+                            maxWidth: "85%",
+                            overflowX: "auto"
+                          }}
+                        >
+                          {photoList.map((_, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              aria-label={`Photo ${idx + 1}`}
+                              onClick={() => setCardPhotoIdx((prev) => ({ ...prev, [apt.id]: idx }))}
+                              style={{
+                                width: idx === curIdx ? "1.6rem" : "0.7rem",
+                                height: "0.7rem",
+                                borderRadius: "999px",
+                                border: "none",
+                                padding: 0,
+                                flexShrink: 0,
+                                background: idx === curIdx ? "#E20713" : "rgba(255,255,255,0.75)",
+                                cursor: "pointer",
+                                transition: "width 0.18s ease"
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="listing-card__body">
@@ -466,7 +629,7 @@ function ApartmentsPage() {
                 <div className="apt-modal__body">
                   {/* Colonne gauche : photos & détails */}
                   <div className="apt-modal__main">
-                    <div className="apt-modal__photo">
+                    <div className="apt-modal__photo" style={{ position: "relative" }}>
                       <img
                         src={curPhoto.url}
                         alt={curPhoto.caption || apt.title}
@@ -476,9 +639,59 @@ function ApartmentsPage() {
                       />
                       {curPhoto.category && <span className="apt-modal__photo-tag">{curPhoto.category}</span>}
                       {galleryList.length > 1 && (
-                        <span className="apt-modal__photo-count">
-                          {safeIdx + 1} / {galleryList.length}
-                        </span>
+                        <>
+                          <button
+                            type="button"
+                            aria-label={lang === "fr" ? "Photo précédente" : "Previous photo"}
+                            onClick={() => setActivePhotoIdx((safeIdx - 1 + galleryList.length) % galleryList.length)}
+                            style={{
+                              position: "absolute",
+                              left: "1rem",
+                              top: "50%",
+                              transform: "translateY(-50%)",
+                              width: "3.6rem",
+                              height: "3.6rem",
+                              borderRadius: "50%",
+                              border: "none",
+                              background: "rgba(15, 23, 42, 0.68)",
+                              color: "#fff",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              zIndex: 3
+                            }}
+                          >
+                            <i className="fa-solid fa-chevron-left"></i>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={lang === "fr" ? "Photo suivante" : "Next photo"}
+                            onClick={() => setActivePhotoIdx((safeIdx + 1) % galleryList.length)}
+                            style={{
+                              position: "absolute",
+                              right: "1rem",
+                              top: "50%",
+                              transform: "translateY(-50%)",
+                              width: "3.6rem",
+                              height: "3.6rem",
+                              borderRadius: "50%",
+                              border: "none",
+                              background: "rgba(15, 23, 42, 0.68)",
+                              color: "#fff",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              zIndex: 3
+                            }}
+                          >
+                            <i className="fa-solid fa-chevron-right"></i>
+                          </button>
+                          <span className="apt-modal__photo-count">
+                            {safeIdx + 1} / {galleryList.length}
+                          </span>
+                        </>
                       )}
                     </div>
                     {galleryList.length > 1 && (
