@@ -45,7 +45,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label for="v_location" class="form-label">Localisation (Ville / Quartier)</label>
-                                <input type="text" class="form-control" id="v_location" name="location" placeholder="Ex: Yaoundé — Tsinga (Face FECAFOOT)" required>
+                                <input type="text" class="form-control" id="v_location" name="location" placeholder="Ex: Yaoundé – Nouvelle Route Omnisports" required>
                                 <div class="invalid-feedback">La localisation est obligatoire.</div>
                             </div>
                             <div class="col-md-6">
@@ -106,14 +106,14 @@
             <div class="card border-0 shadow-xs h-100 p-3"
                 style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted fw-semibold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Localisation Capturée</span>
+                    <span class="text-muted fw-semibold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Visiteurs du Site</span>
                     <div class="d-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 32px; background: #fef2f2; color: #D62828;">
-                        <i class="bi bi-geo-alt-fill fs-6"></i>
+                        <i class="bi bi-broadcast fs-6"></i>
                     </div>
                 </div>
                 <div class="d-flex align-items-baseline gap-2">
-                    <h3 class="fw-bold mb-0 text-dark" style="font-size: 1.45rem;">En Temps Réel</h3>
-                    <span class="badge bg-light text-muted fw-normal" style="font-size: 0.7rem;">Port 3001</span>
+                    <h3 class="fw-bold mb-0 text-dark" style="font-size: 1.45rem;">{{ site_visitors|length if site_visitors is defined else 0 }}</h3>
+                    <span class="badge bg-light text-muted fw-normal" style="font-size: 0.7rem;">Temps réel · J+1</span>
                 </div>
             </div>
         </div>
@@ -135,6 +135,90 @@
                     <span class="badge bg-danger-subtle text-danger" style="font-size: 0.7rem;">Promo VIP</span>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Live Site Visitors Card (3mservice.shop real-time tracking + Next-Day Revisit Email) -->
+    <div class="card bg-white border shadow-xs mb-4"
+        style="border-radius: 12px; border-color: #eaecf0; overflow: hidden; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);">
+        <div class="d-flex flex-wrap gap-2 p-3 border-bottom align-items-center justify-content-between"
+            style="background: #fafbfc; border-color: #eaecf0;">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-danger-subtle text-danger rounded-pill px-2 py-1" style="font-size: 0.72rem;">
+                    <i class="bi bi-record-circle-fill me-1"></i>LIVE
+                </span>
+                <h6 class="fw-bold mb-0 text-dark">Visiteurs du site en temps réel ({{ site_visitors|length if site_visitors is defined else 0 }})</h6>
+                <span class="text-muted small d-none d-md-inline" style="font-size: 0.78rem;">
+                    — Chaque visite sur 3mservice.shop est enregistrée automatiquement. Les visiteurs avec email reçoivent un email de relance le lendemain (J+1).
+                </span>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="window.location.reload()">
+                <i class="bi bi-arrow-clockwise me-1"></i>Actualiser
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="min-width: 780px;">
+                <thead>
+                    <tr>
+                        <th class="ps-3" style="width: 14%;">Visiteur</th>
+                        <th style="width: 24%;">Identité &amp; Contact</th>
+                        <th style="width: 15%;">Page visitée</th>
+                        <th style="width: 15%;">Localisation / Fuseau</th>
+                        <th style="width: 8%;">Visites</th>
+                        <th style="width: 12%;">Dernière visite</th>
+                        <th class="pe-3" style="width: 12%;">Email Relance J+1</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sv in (site_visitors or []) %}
+                    <tr>
+                        <td class="ps-3 font-monospace small text-muted">{{ sv.id[:16] }}</td>
+                        <td>
+                            {% if sv.name or sv.email or sv.phone %}
+                                <div class="fw-semibold text-dark" style="font-size: 0.82rem;">{{ sv.name or 'Client Identifié' }}</div>
+                                <div class="small text-muted" style="font-size: 0.74rem;">
+                                    {% if sv.email %}<i class="bi bi-envelope me-1"></i>{{ sv.email }}{% endif %}
+                                    {% if sv.phone %}<span class="ms-1"><i class="bi bi-telephone me-1"></i>{{ sv.phone }}</span>{% endif %}
+                                </div>
+                            {% else %}
+                                <span class="badge bg-light text-muted border fw-medium" style="font-size: 0.72rem;">
+                                    <i class="bi bi-incognito me-1"></i>Visiteur anonyme
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <code class="small text-dark bg-light px-2 py-1 rounded">{{ sv.last_page }}</code>
+                        </td>
+                        <td class="small text-muted">
+                            <i class="bi bi-geo-alt text-danger me-1"></i>{{ sv.location }}
+                        </td>
+                        <td>
+                            <span class="badge bg-dark-subtle text-dark fw-semibold">{{ sv.visit_count }}</span>
+                        </td>
+                        <td class="small text-muted text-nowrap">
+                            {{ sv.last_seen_wat or '—' }}
+                        </td>
+                        <td class="pe-3">
+                            {% if sv.has_email %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.7rem;">
+                                    <i class="bi bi-send-check me-1"></i>Auto J+1 actif
+                                </span>
+                            {% else %}
+                                <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">
+                                    Sans email
+                                </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted small">
+                            Aucun visiteur enregistré pour le moment. Dès qu'un utilisateur ouvre <strong>https://3mservice.shop</strong>, sa visite apparaîtra ici en temps réel.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -175,7 +259,7 @@
                 <tbody id="usersTableBody">
                     {% for user in users %}
                     {% set display_name = user.real_name or user.username %}
-                    {% set display_loc = user.address or user.city or 'Yaoundé — Tsinga' %}
+                    {% set display_loc = user.address or user.city or 'Yaoundé – Nouvelle Route Omnisports' %}
                     <tr class="user-row" style="transition: background 0.15s ease;">
                         <td class="ps-3 fw-semibold font-monospace" style="color: #475467; font-size: 0.8rem;">
                             #CUS-{{ '%03d'|format(user.id) }}

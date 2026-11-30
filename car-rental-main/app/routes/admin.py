@@ -2089,19 +2089,97 @@ def sync_visitors_and_customers_from_db_json():
     try:
         with open(db_path, 'r', encoding='utf-8') as f:
             exp_db = json.load(f)
-        for entry in (exp_db.get('visitors', []) + exp_db.get('customers', [])):
-            v_name = (entry.get('name') or entry.get('clientName') or '').strip()
+        combined = (
+            exp_db.get('visitorProfiles', [])
+            + exp_db.get('visitors', [])
+            + exp_db.get('customers', [])
+        )
+        for entry in combined:
+            if not isinstance(entry, dict):
+                continue
+            v_name = (entry.get('name') or entry.get('clientName') or entry.get('fullName') or '').strip()
             v_phone = (entry.get('phone') or '').strip()
             v_loc = (entry.get('location') or entry.get('address') or entry.get('city') or '').strip()
             v_city = (entry.get('city') or v_loc or 'Yaoundé').strip()
             v_email = (entry.get('email') or '').strip()
-            if v_name or v_phone:
-                _upsert_visitor_user(v_name, v_phone, v_loc, v_city, v_email)
+            if v_name or v_phone or v_email:
+                u = _upsert_visitor_user(v_name, v_phone, v_loc, v_city, v_email)
+                raw_seen = entry.get('lastSeenAt') or entry.get('lastVisitedAt') or entry.get('updatedAt')
+                if u and raw_seen:
+                    try:
+                        seen_dt = datetime.fromisoformat(str(raw_seen).replace('Z', '+00:00'))
+                        if seen_dt.tzinfo is not None:
+                            seen_dt = seen_dt.replace(tzinfo=None)
+                        if not u.last_seen_at or seen_dt > u.last_seen_at:
+                            u.last_seen_at = seen_dt
+                    except Exception:
+                        pass
         # _upsert_visitor_user flushes as it goes; commit whatever it wrote.
         db.session.commit()
     except Exception as e:
         db.session.rollback()
         current_app.logger.warning(f"Error syncing visitors from db.json: {e}")
+
+
+def _load_live_site_visitors(limit=100):
+    """Return recent live site visitors from Express db.json (visitorProfiles + visitors), newest first."""
+    db_path = current_app.config.get('EXPRESS_DB_JSON', '')
+    if not db_path or not os.path.exists(db_path):
+        return []
+    try:
+        with open(db_path, 'r', encoding='utf-8') as f:
+            exp_db = json.load(f)
+    except Exception:
+        return []
+
+    seen_keys = set()
+    rows = []
+
+    def _fmt_wat(iso_str):
+        if not iso_str:
+            return ''
+        try:
+            dt = datetime.fromisoformat(str(iso_str).replace('Z', '+00:00'))
+            if dt.tzinfo is not None:
+                dt = dt.replace(tzinfo=None)
+            dt_wat = dt + timedelta(hours=1)
+            return dt_wat.strftime('%d/%m/%Y %H:%M')
+        except Exception:
+            return str(iso_str)[:16]
+
+    for src, bucket in [('profile', exp_db.get('visitorProfiles', [])), ('checkin', exp_db.get('visitors', []))]:
+        for entry in (bucket or []):
+            if not isinstance(entry, dict):
+                continue
+            vid = str(entry.get('visitorId') or entry.get('id') or '').strip()
+            email = (entry.get('email') or '').strip().lower()
+            phone = (entry.get('phone') or '').strip()
+            name = (entry.get('name') or entry.get('clientName') or entry.get('fullName') or '').strip()
+            dedup_key = vid or email or phone or f"{src}:{len(rows)}"
+            if dedup_key in seen_keys:
+                continue
+            seen_keys.add(dedup_key)
+
+            raw_last = entry.get('lastSeenAt') or entry.get('lastVisitedAt') or entry.get('updatedAt') or entry.get('createdAt') or ''
+            dev = entry.get('deviceMetadata') if isinstance(entry.get('deviceMetadata'), dict) else {}
+            loc = (entry.get('location') or entry.get('city') or dev.get('timezone') or 'Cameroun').strip()
+            rows.append({
+                'id': vid or f"VIS-{len(rows)+1}",
+                'name': name,
+                'email': email,
+                'phone': phone,
+                'location': loc,
+                'last_page': (entry.get('lastPage') or '/').strip() or '/',
+                'visit_count': int(entry.get('visitCount') or 1),
+                'state': entry.get('state') or ('identified_unverified' if (name or email or phone) else 'anonymous_visitor'),
+                'language': (dev.get('language') or 'fr'),
+                'last_seen_raw': str(raw_last),
+                'last_seen_wat': _fmt_wat(raw_last),
+                'has_email': bool(email and '@' in email and not email.endswith('@visitor.3mservices.local')),
+            })
+
+    rows.sort(key=lambda r: r.get('last_seen_raw') or '', reverse=True)
+    return rows[:limit]
 
 
 @admin.route('/api/visitor-checkin', methods=['POST', 'OPTIONS'])
@@ -2184,7 +2262,14 @@ def users():
             User.role == 'client'
         ).distinct().all()
     user_avatars, user_identities = _build_user_profile_meta(users)
-    return render_template('admin/users.html', users=users, user_avatars=user_avatars, user_identities=user_identities)
+    site_visitors = _load_live_site_visitors(limit=100)
+    return render_template(
+        'admin/users.html',
+        users=users,
+        user_avatars=user_avatars,
+        user_identities=user_identities,
+        site_visitors=site_visitors,
+    )
 
 @admin.route('/admin/user/edit/<int:id>', methods=['GET', 'POST'])
 @login_required

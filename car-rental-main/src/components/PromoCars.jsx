@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "../context/LanguageContext";
-import { CARS_CATALOGUE } from "../data/carsCatalogue";
 import { API_BASE } from "../config/api";
 import { getFavoriteCarIds, toggleFavoriteCar } from "../utils/customerAccounts";
 import "./PromoCars.css";
@@ -9,10 +8,7 @@ function PromoCars() {
   const { t, lang } = useTranslation();
   const isFr = lang !== "en";
   const [favoriteIds, setFavoriteIds] = useState(() => getFavoriteCarIds());
-  const [promoCars, setPromoCars] = useState(() => {
-    const defaultPromos = CARS_CATALOGUE.filter((c) => c.isPromo);
-    return defaultPromos.length >= 3 ? defaultPromos.slice(0, 3) : CARS_CATALOGUE.slice(0, 3);
-  });
+  const [promoCars, setPromoCars] = useState([]);
   const [activeId, setActiveId] = useState(null);
 
   const fetchPromoCars = () => {
@@ -22,22 +18,12 @@ function PromoCars() {
         return res.json();
       })
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setPromoCars(data);
-          return;
         }
-        // Fallback to live fleet /api/cars if no dedicated promo flag is set
-        return fetch(`${API_BASE}/cars`)
-          .then((r) => (r.ok ? r.json() : []))
-          .then((allCars) => {
-            if (Array.isArray(allCars) && allCars.length > 0) {
-              const flagged = allCars.filter((c) => c.isPromo);
-              setPromoCars(flagged.length > 0 ? flagged : allCars.slice(0, 4));
-            }
-          });
       })
       .catch((err) => {
-        console.warn("Using fallback promo cars catalogue:", err);
+        console.warn("Could not load admin promo cars:", err);
       });
   };
 
@@ -67,6 +53,10 @@ function PromoCars() {
 
   // Véhicule affiché : celui de l'onglet actif, sinon le premier
   const active = promoCars.find((c) => String(c.id) === String(activeId)) || promoCars[0];
+
+  if (!promoCars.length || !active) {
+    return null;
+  }
 
   return (
     <section className="promo-cars-section" id="offres-promo">

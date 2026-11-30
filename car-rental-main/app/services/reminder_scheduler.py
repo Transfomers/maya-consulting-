@@ -34,6 +34,7 @@ def run_scheduled_reminders(now_utc: datetime = None) -> dict:
         "apartment_checkouts": 0,
         "outstanding_payments": 0,
         "contract_expiries": 0,
+        "visitor_revisits": 0,
         "retries": {},
     }
 
@@ -122,7 +123,6 @@ def run_scheduled_reminders(now_utc: datetime = None) -> dict:
         due_cutoff = today_wat + timedelta(days=2)
         for inv in Invoice.query.filter(
             Invoice.status.in_(["issued", "sent", "unpaid", "partial", "overdue"]),
-            Invoice.payment_status.notin_(["paid", "refunded", "cancelled"]),
         ).all():
             email = getattr(inv, "client_email", None) or (inv.client.email if getattr(inv, "client", None) else None)
             if not email:
@@ -174,6 +174,81 @@ def run_scheduled_reminders(now_utc: datetime = None) -> dict:
             )
             if res.get("ok") and not res.get("duplicate"):
                 summary["contract_expiries"] += 1
+        # 5. Next-day revisit emails for site visitors / clients seen 20h-48h ago
+        try:
+            import json as _json
+            import os as _os
+            from flask import current_app as _ca
+            from app.models import User as _User
+
+            min_ago = now - timedelta(hours=48)
+            max_ago = now - timedelta(hours=20)
+
+            seen_emails = set()
+            # 5a. Flask Users with last_seen_at in the 20h-48h window
+            recent_users = _User.query.filter(
+                _User.role == "client",
+                _User.is_deleted == False,  # noqa: E712
+                _User.last_seen_at != None,  # noqa: E711
+                _User.last_seen_at >= min_ago,
+                _User.last_seen_at <= max_ago,
+            ).all()
+            for u in recent_users:
+                em = (u.email or "").strip().lower()
+                if not em or "@" not in em or em.endswith((".invalid", "visiteur.3mservices.cm")) or em in seen_emails:
+                    continue
+                seen_emails.add(em)
+                visit_day = u.last_seen_at.date().isoformat()
+                res = emit_notification(
+                    "visitor_revisit_reminder",
+                    em,
+                    {
+                        "name": u.real_name or u.username or "Client VIP",
+                        "action_url": "https://3mservice.shop",
+                        "action_label": "Revenir sur 3mservice.shop" if (u.language or "fr") != "en" else "Visit 3mservice.shop again",
+                    },
+                    user_id=u.id,
+                    lang=u.language or "fr",
+                    idempotency_key=f"rem:revisit:{em}:{visit_day}",
+                    preferences={"marketingConsent": getattr(u, "pref_marketing", True) is not False},
+                )
+                if res.get("ok") and not res.get("duplicate") and not res.get("suppressed"):
+                    summary["visitor_revisits"] += 1
+
+            # 5b. Express db.json visitorProfiles & customers seen 20h-48h ago
+            db_path = _ca.config.get("EXPRESS_DB_JSON")
+            if db_path and _os.path.exists(db_path):
+                with open(db_path, "r", encoding="utf-8") as _f:
+                    exp_db = _json.load(_f)
+                for vp in (exp_db.get("visitorProfiles", []) + exp_db.get("visitors", []) + exp_db.get("customers", [])):
+                    em = str(vp.get("email") or "").strip().lower()
+                    ts_raw = str(vp.get("lastSeenAt") or vp.get("lastLoginAt") or vp.get("createdAt") or "").strip()
+                    if not em or "@" not in em or em in seen_emails or not ts_raw:
+                        continue
+                    try:
+                        seen_dt = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")).replace(tzinfo=None)
+                    except Exception:
+                        continue
+                    if min_ago <= seen_dt <= max_ago:
+                        seen_emails.add(em)
+                        visit_day = seen_dt.date().isoformat()
+                        notifs = vp.get("notifications") if isinstance(vp.get("notifications"), dict) else None
+                        res = emit_notification(
+                            "visitor_revisit_reminder",
+                            em,
+                            {
+                                "name": vp.get("name") or vp.get("fullName") or "Client VIP",
+                                "action_url": "https://3mservice.shop",
+                                "action_label": "Revenir sur 3mservice.shop",
+                            },
+                            lang=vp.get("language") or "fr",
+                            idempotency_key=f"rem:revisit:{em}:{visit_day}",
+                            preferences=notifs,
+                        )
+                        if res.get("ok") and not res.get("duplicate") and not res.get("suppressed"):
+                            summary["visitor_revisits"] += 1
+        except Exception as exc:
+            logger.warning("[SCHEDULER] Visitor revisit reminder warning: %s", exc)
     except Exception as exc:
         logger.error("[SCHEDULER] Reminder scan warning: %s", exc, exc_info=True)
 

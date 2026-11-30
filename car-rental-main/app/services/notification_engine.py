@@ -154,6 +154,9 @@ EVENT_CATALOG = {
     # Promotional / Marketing (honors marketing opt-out & unsubscribe!)
     "promotional_offer": ("promotional", "Offre VIP exclusive – 3M SERVICES", "Exclusive VIP Offer – 3M SERVICES",
         "Profitez d'une offre privilège réservée aux clients 3M SERVICES.", "Enjoy an exclusive privilege offer for 3M SERVICES clients."),
+    "visitor_revisit_reminder": ("promotional", "Nous serions ravis de vous revoir sur 3M SERVICES", "We'd love to welcome you back to 3M SERVICES",
+        "Merci pour votre visite d'hier sur 3M SERVICES ! Revenez découvrir nos véhicules VIP avec chauffeur et nos résidences meublées disponibles à Yaoundé.",
+        "Thank you for visiting 3M SERVICES yesterday! Come back anytime to explore our VIP chauffeur-driven fleet and furnished residences in Yaoundé."),
 }
 
 
