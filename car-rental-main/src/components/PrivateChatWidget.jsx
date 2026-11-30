@@ -3,6 +3,7 @@ import { getCurrentClient } from "../utils/customerAccounts";
 import { API_BASE } from "../config/api";
 import { playNotificationChime } from "../utils/notificationSound";
 import { getStoredVisitorProfile } from "../utils/visitorRecognition";
+import { getCachedClientPromo, setCachedClientPromo } from "../utils/clientPromo";
 import "./PrivateChatWidget.css";
 import ChatAttachment from "./ChatAttachment";
 import useLiveLocation from "../hooks/useLiveLocation";
@@ -90,6 +91,7 @@ function PrivateChatWidget() {
   // Retrieve current client or guest session (reactively updated when profile changes)
   const [client, setClientState] = useState(() => getCurrentClient());
   const [visitorProfile, setVisitorProfile] = useState(() => getStoredVisitorProfile());
+  const [clientPromo, setClientPromo] = useState(() => getCachedClientPromo());
 
   useEffect(() => {
     const onAuthChanged = (e) => {
@@ -99,10 +101,15 @@ function PrivateChatWidget() {
       const vp = e?.detail || getStoredVisitorProfile();
       setVisitorProfile(vp);
     };
+    const onPromoUpdated = (e) => {
+      setClientPromo(e?.detail || getCachedClientPromo());
+    };
     window.addEventListener("3m-client-auth-changed", onAuthChanged);
     window.addEventListener("storage", onAuthChanged);
     window.addEventListener("3m-visitor-updated", onVisitorUpdated);
+    window.addEventListener("3m-client-promo-updated", onPromoUpdated);
     return () => {
+      window.removeEventListener("3m-client-promo-updated", onPromoUpdated);
       window.removeEventListener("3m-client-auth-changed", onAuthChanged);
       window.removeEventListener("storage", onAuthChanged);
       window.removeEventListener("3m-visitor-updated", onVisitorUpdated);
@@ -221,6 +228,13 @@ function PrivateChatWidget() {
 
           setMessages(data.messages);
           setAdminIsTyping(Boolean(data.adminTyping));
+          if (data.promo && typeof data.promo.isPromoActive === "boolean") {
+            const prevSig = `${clientPromo?.isPromoActive}_${clientPromo?.promoDiscount}_${clientPromo?.promoLabel}`;
+            const nextSig = `${data.promo.isPromoActive}_${data.promo.promoDiscount}_${data.promo.promoLabel}`;
+            if (prevSig !== nextSig) {
+              setClientPromo(setCachedClientPromo(data.promo));
+            }
+          }
 
           const notifItems = buildClientNotificationItems(data);
           const notifUnread = Array.isArray(data.clientNotifications) && data.clientNotifications.length > 0
@@ -627,10 +641,12 @@ function PrivateChatWidget() {
               <span className="text-truncate">{displayName}</span>
               <span className="chat-client-id-badge" title="Référence à communiquer au support">{clientId}</span>
             </div>
-            {client ? (
-              <span className="chat-badge-vip">Compte {client.tier || "VIP"}</span>
+            {clientPromo?.isPromoActive ? (
+              <span className="chat-badge-vip" style={{ background: "#E20713", color: "#fff" }} title={clientPromo.promoLabel || "Promo active"}>
+                🎉 Promo -{clientPromo.promoDiscount}%
+              </span>
             ) : (
-              <span className="chat-badge-guest">Invité</span>
+              <span className="chat-badge-guest">Aucune promo</span>
             )}
           </div>
 

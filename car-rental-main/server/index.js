@@ -2631,6 +2631,57 @@ app.get("/api/chats/active-count", (req, res) => {
   res.json({ unreadAdmin: totalUnreadAdmin, activeThreads: chats.length });
 });
 
+function getEffectiveClientPromo(db, { clientId = "", accountNumber = "", email = "", phone = "" } = {}) {
+  const customers = Array.isArray(db.customers) ? db.customers : [];
+  const normKeys = new Set(
+    [clientId, accountNumber].map((v) => String(v || "").trim().toLowerCase()).filter(Boolean)
+  );
+  const emailLower = String(email || "").trim().toLowerCase();
+  const phoneDigits = String(phone || "").replace(/\D/g, "");
+  const phoneTail = phoneDigits.length >= 8 ? phoneDigits.slice(-8) : "";
+
+  const matched = customers.find((c) => {
+    if (!c) return false;
+    const cId = String(c.id || "").trim().toLowerCase();
+    const cAcct = String(c.accountNumber || "").trim().toLowerCase();
+    const cUser = String(c.username || "").trim().toLowerCase();
+    const cEmail = String(c.email || "").trim().toLowerCase();
+    const cDigits = String(c.phone || "").replace(/\D/g, "");
+    const cTail = cDigits.length >= 8 ? cDigits.slice(-8) : "";
+    return (
+      (cId && normKeys.has(cId)) ||
+      (cAcct && normKeys.has(cAcct)) ||
+      (cUser && normKeys.has(cUser)) ||
+      (emailLower && cEmail && cEmail === emailLower) ||
+      (phoneTail && cTail && cTail === phoneTail)
+    );
+  });
+
+  if (!matched || !matched.isPromoActive || !(Number(matched.promoDiscount) > 0)) {
+    return { isPromoActive: false, promoDiscount: 0, promoLabel: "", promoExpiresAt: null };
+  }
+  if (matched.promoExpiresAt && Date.parse(matched.promoExpiresAt) < Date.now()) {
+    return { isPromoActive: false, promoDiscount: 0, promoLabel: "", promoExpiresAt: null };
+  }
+  return {
+    isPromoActive: true,
+    promoDiscount: Math.min(90, Math.max(1, Number(matched.promoDiscount) || 0)),
+    promoLabel: String(matched.promoLabel || `Promo VIP -${matched.promoDiscount}%`),
+    promoExpiresAt: matched.promoExpiresAt || null
+  };
+}
+
+app.get("/api/clients/promo-status", (req, res) => {
+  const db = readDb();
+  const promo = getEffectiveClientPromo(db, {
+    clientId: req.query.clientId || "",
+    accountNumber: req.query.accountNumber || "",
+    email: req.query.email || "",
+    phone: req.query.phone || ""
+  });
+  res.json({ success: true, ...promo });
+});
+
 function sanitizeMessageForClient(msg) {
   if (!msg || typeof msg !== "object") return msg;
   const { originalText, originalAttachment, deletedBy, deletedByName, ...safeMsg } = msg;
@@ -2686,8 +2737,15 @@ app.get("/api/chats/:clientId", (req, res) => {
   const typingState = chatTypingState[cleanId] || { clientTypingUntil: 0, adminTypingUntil: 0 };
   const now = Date.now();
   const clientNotifications = Array.isArray(chat.clientNotifications) ? chat.clientNotifications : [];
+  const promo = getEffectiveClientPromo(db, {
+    clientId: rawId,
+    accountNumber: chat.clientId || chat.id || rawId,
+    email: chat.clientEmail || req.query.email || "",
+    phone: chat.clientPhone || req.query.phone || ""
+  });
   const chatResponse = {
     ...chat,
+    promo,
     liveLocation: publicLiveState(liveLocationState(chat)),
     messages: stripWelcomeMessages(chat.messages).map(sanitizeMessageForClient),
     clientNotifications,

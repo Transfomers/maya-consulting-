@@ -2244,6 +2244,8 @@ def edit_user(id):
             else:
                 user.promo_expires_at = None
             _sync_client_promo_to_db_json(user)
+            if user.is_promo_active:
+                _notify_client_promo_in_chat(user)
 
         db.session.commit()
         log_audit("CLIENT_EDITED", "User", user.id, f"Edited client user details: {user.username}")
@@ -7824,6 +7826,105 @@ def _sync_client_promo_to_db_json(user):
         current_app.logger.warning(f"Error syncing client promo to db.json: {exc}")
 
 
+def _notify_client_promo_in_chat(user):
+    """Envoie un message automatique dans le chat du client lorsqu'une promo est activée."""
+    if not user or not user.is_promo_active:
+        return
+    import json as _json
+    db_path = current_app.config.get('EXPRESS_DB_JSON')
+    if not db_path or not os.path.exists(db_path):
+        return
+    try:
+        with open(db_path, 'r', encoding='utf-8') as f:
+            exp_db = _json.load(f)
+        chats = exp_db.setdefault('chats', [])
+        u_email = (user.email or '').strip().lower()
+        u_phone_digits = ''.join(ch for ch in (user.phone or '') if ch.isdigit())
+        u_phone_tail = u_phone_digits[-8:] if len(u_phone_digits) >= 8 else ''
+        u_keys = {
+            str(k).strip().lower()
+            for k in (user.external_account, user.client_code, user.username)
+            if k
+        }
+
+        target_chat = None
+        for ch in chats:
+            if ch.get('mergedInto'):
+                continue
+            c_id = str(ch.get('id') or '').strip().lower()
+            c_cid = str(ch.get('clientId') or '').strip().lower()
+            c_email = str(ch.get('clientEmail') or '').strip().lower()
+            c_digits = ''.join(ch_c for ch_c in str(ch.get('clientPhone') or '') if ch_c.isdigit())
+            c_tail = c_digits[-8:] if len(c_digits) >= 8 else ''
+            if (c_id in u_keys) or (c_cid in u_keys) or (u_email and c_email == u_email) or (u_phone_tail and c_tail == u_phone_tail):
+                target_chat = ch
+                break
+
+        now_iso = datetime.utcnow().isoformat() + 'Z'
+        disc = int(user.promo_discount or 10)
+        label = user.promo_label or f"Promo VIP -{disc}%"
+        exp_note = f"\n• Valable jusqu'au : {user.promo_expires_at.strftime('%d/%m/%Y')}" if user.promo_expires_at else ""
+        client_display = user.real_name or user.username or "Client VIP"
+
+        msg_text = (
+            f"🎉 Offre Promo VIP Activée !\n"
+            f"Bonjour {client_display}, l'administration 3M SERVICES vient d'activer votre offre « {label} » (-{disc}%).{exp_note}\n"
+            f"✅ Cette réduction sera appliquée automatiquement lors de votre prochaine réservation sur le site."
+        )
+        new_msg = {
+            'id': f"msg-promo-{int(datetime.utcnow().timestamp() * 1000)}",
+            'sender': 'admin',
+            'senderName': 'Conciergerie VIP 3M',
+            'text': msg_text,
+            'promoInfo': {
+                'isPromoActive': True,
+                'promoDiscount': disc,
+                'promoLabel': label,
+                'promoExpiresAt': user.promo_expires_at.isoformat() if user.promo_expires_at else None,
+            },
+            'timestamp': now_iso,
+        }
+        notif_entry = {
+            'id': f"notif-promo-{int(datetime.utcnow().timestamp() * 1000)}",
+            'msgId': new_msg['id'],
+            'title': f"🎉 Promo VIP -{disc}% activée !",
+            'message': f"Votre offre « {label} » (-{disc}%) sera appliquée automatiquement sur vos réservations.",
+            'senderName': 'Conciergerie VIP 3M',
+            'type': 'promo',
+            'read': False,
+            'createdAt': now_iso,
+        }
+
+        if target_chat is None:
+            chat_key = user.external_account or user.client_code or user.username
+            target_chat = {
+                'id': chat_key,
+                'clientId': chat_key,
+                'clientName': client_display,
+                'clientPhone': user.phone or '',
+                'clientEmail': user.email or '',
+                'unreadAdmin': 0,
+                'unreadClient': 1,
+                'createdAt': now_iso,
+                'lastMessageAt': now_iso,
+                'lastMessage': new_msg['text'],
+                'messages': [new_msg],
+                'clientNotifications': [notif_entry],
+            }
+            chats.insert(0, target_chat)
+        else:
+            target_chat.setdefault('messages', []).append(new_msg)
+            target_chat.setdefault('clientNotifications', []).insert(0, notif_entry)
+            target_chat['unreadClient'] = int(target_chat.get('unreadClient') or 0) + 1
+            target_chat['lastMessage'] = new_msg['text']
+            target_chat['lastMessageAt'] = now_iso
+
+        with atomic_write(db_path) as f:
+            _json.dump(exp_db, f, indent=2, ensure_ascii=False)
+    except Exception as exc:
+        current_app.logger.warning(f"Error sending promo chat notification: {exc}")
+
+
 @admin.route('/admin/users/<int:id>/toggle-promo', methods=['POST'])
 @login_required
 @admin_required
@@ -7860,7 +7961,8 @@ def toggle_client_promo(id):
         user.promo_expires_at = exp_dt
         db.session.commit()
         _sync_client_promo_to_db_json(user)
+        _notify_client_promo_in_chat(user)
         log_audit("CLIENT_PROMO_ACTIVATED", "User", user.id, f"Promo activée ({discount}% — {label}) pour {user.real_name or user.username}")
-        flash(f"Promo VIP (-{discount}% · {label}) activée pour {user.real_name or user.username} !", "success")
+        flash(f"Promo VIP (-{discount}% · {label}) activée pour {user.real_name or user.username} et message envoyé dans le chat !", "success")
 
     return redirect(request.referrer or url_for('admin.users'))

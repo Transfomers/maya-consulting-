@@ -4,6 +4,7 @@ import ApartmentsLuxuryHeader from "../components/ApartmentsLuxuryHeader";
 import { useTranslation } from "../context/LanguageContext";
 import { API_BASE } from "../config/api";
 import { saveOrderAndCustomerAccount, getCurrentClient } from "../utils/customerAccounts";
+import { getCachedClientPromo, fetchClientPromoStatus, applyPromoDiscount } from "../utils/clientPromo";
 import "../styles/CatalogEcommerce.css";
 import "../styles/ListingCards.css";
 import "../styles/ApartmentModal.css";
@@ -89,6 +90,14 @@ function ApartmentsPage() {
   };
   const [stayFeedback, setStayFeedback] = useState(null);
   const [staySubmitting, setStaySubmitting] = useState(false);
+  const [clientPromo, setClientPromo] = useState(() => getCachedClientPromo());
+
+  useEffect(() => {
+    fetchClientPromoStatus().then(setClientPromo);
+    const onPromo = (e) => setClientPromo(e?.detail || getCachedClientPromo());
+    window.addEventListener("3m-client-promo-updated", onPromo);
+    return () => window.removeEventListener("3m-client-promo-updated", onPromo);
+  }, []);
 
   // Fenêtre détail : Échap pour fermer, flèches pour défiler les photos + page figée derrière
   useEffect(() => {
@@ -145,7 +154,16 @@ function ApartmentsPage() {
       const res = await fetch(`${API_BASE}/apartments/${activeModalApartment.id}/book`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkIn, checkOut, guestName, guestPhone, guestEmail: getCurrentClient()?.email || "", ...getChatIds() })
+        body: JSON.stringify({
+          checkIn,
+          checkOut,
+          guestName,
+          guestPhone,
+          guestEmail: getCurrentClient()?.email || "",
+          promoDiscount: clientPromo?.isPromoActive ? clientPromo.promoDiscount : 0,
+          promoLabel: clientPromo?.isPromoActive ? clientPromo.promoLabel : "",
+          ...getChatIds()
+        })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -751,9 +769,39 @@ function ApartmentsPage() {
                   {/* Colonne droite : réservation */}
                   <aside className="apt-modal__booking">
                     <div className="apt-modal__price">
-                      <strong>{formatNightly(apt)}</strong>
-                      <span>par nuit</span>
+                      {clientPromo?.isPromoActive && Number(apt.nightlyRate) > 0 ? (() => {
+                        const calc = applyPromoDiscount(Number(apt.nightlyRate), clientPromo);
+                        return (
+                          <>
+                            <span style={{ textDecoration: "line-through", color: "#94a3b8", fontSize: "1.3rem", marginRight: "0.6rem" }}>
+                              {money(calc.original)}
+                            </span>
+                            <strong style={{ color: "#E20713" }}>{money(calc.finalAmount)}</strong>
+                            <span>par nuit (-{calc.discountPct}%)</span>
+                          </>
+                        );
+                      })() : (
+                        <>
+                          <strong>{formatNightly(apt)}</strong>
+                          <span>par nuit</span>
+                        </>
+                      )}
                     </div>
+                    {clientPromo?.isPromoActive && (
+                      <div
+                        style={{
+                          background: "#0B0D12",
+                          color: "#fff",
+                          border: "1px solid #E20713",
+                          borderRadius: "8px",
+                          padding: "0.85rem 1rem",
+                          fontSize: "1.2rem",
+                          marginBottom: "1rem"
+                        }}
+                      >
+                        <strong style={{ color: "#fca5a5" }}>🎉 Promo VIP -{clientPromo.promoDiscount}%</strong> — {clientPromo.promoLabel} (appliquée automatiquement)
+                      </div>
+                    )}
                     {(apt.weeklyRate || apt.monthlyRate || Number(apt.securityDeposit) > 0 || apt.minStayNights) && (
                       <dl className="apt-modal__rates">
                         {apt.weeklyRate && (<><dt>Semaine</dt><dd>{money(apt.weeklyRate)}</dd></>)}

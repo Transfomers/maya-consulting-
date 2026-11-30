@@ -10,6 +10,7 @@ import {
   getFavoriteCarIds,
   toggleFavoriteCar
 } from "../utils/customerAccounts";
+import { getCachedClientPromo, fetchClientPromoStatus, applyPromoDiscount } from "../utils/clientPromo";
 import "../styles/CatalogEcommerce.css";
 import "../styles/ListingCards.css";
 
@@ -43,6 +44,14 @@ function Models() {
   const [pickupDate, setPickupDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
   const [bookingSent, setBookingSent] = useState(false);
+  const [clientPromo, setClientPromo] = useState(() => getCachedClientPromo());
+
+  useEffect(() => {
+    fetchClientPromoStatus().then(setClientPromo);
+    const onPromo = (e) => setClientPromo(e?.detail || getCachedClientPromo());
+    window.addEventListener("3m-client-promo-updated", onPromo);
+    return () => window.removeEventListener("3m-client-promo-updated", onPromo);
+  }, []);
 
   const prefillClientInfo = () => {
     try {
@@ -170,6 +179,8 @@ function Models() {
 
     const carName = selectedCarForModal.name || selectedCarForModal.model || "Véhicule 3M";
     const carPriceNum = Number(String(selectedCarForModal?.price || "").split("/")[0].replace(/[^0-9]/g, "")) || 0;
+    const promoCalc = applyPromoDiscount(carPriceNum, clientPromo);
+    const effectivePriceNum = promoCalc.applied ? promoCalc.finalAmount : carPriceNum;
 
     // Persist guest contact info for future pre-filling
     try {
@@ -190,19 +201,28 @@ function Models() {
       email: clientEmail || "",
       itemName: carName,
       itemCategory: selectedCarForModal?.category || "Véhicule VIP",
-      itemPrice: carPriceNum,
+      itemPrice: effectivePriceNum,
+      originalPrice: carPriceNum,
+      promoDiscount: promoCalc.applied ? promoCalc.discountPct : 0,
+      promoLabel: promoCalc.applied ? promoCalc.label : "",
       days: 1,
-      totalPrice: carPriceNum,
+      totalPrice: effectivePriceNum,
       pickTime: pickupDate || new Date().toISOString().split("T")[0],
       dropTime: returnDate || pickupDate || new Date().toISOString().split("T")[0],
-      notes: "Réservation via Chat Privé (/models)",
+      notes: promoCalc.applied
+        ? `Réservation via Chat Privé (/models) — Promo VIP -${promoCalc.discountPct}% (${promoCalc.label}) appliquée automatiquement`
+        : "Réservation via Chat Privé (/models)",
       source: "Catalogue Véhicules (/models)"
     });
+
+    const promoLine = promoCalc.applied
+      ? `\n• 🎉 Promo VIP appliquée : -${promoCalc.discountPct}% (${promoCalc.label}) → ${effectivePriceNum.toLocaleString("fr-FR")} FCFA/jour (au lieu de ${carPriceNum.toLocaleString("fr-FR")} FCFA)`
+      : "";
 
     const chatMessage =
       `🚗 Demande de réservation véhicule\n` +
       `• Modèle : ${carName}\n` +
-      `• Tarif officiel : ${selectedCarForModal.price || "Sur demande"}${selectedCarForModal.altPrice ? ` (second tarif : ${Number(selectedCarForModal.altPrice).toLocaleString("fr-FR")} FCFA)` : ""}\n` +
+      `• Tarif officiel : ${selectedCarForModal.price || "Sur demande"}${selectedCarForModal.altPrice ? ` (second tarif : ${Number(selectedCarForModal.altPrice).toLocaleString("fr-FR")} FCFA)` : ""}${promoLine}\n` +
       `• Prise en charge : ${pickupDate || "À convenir"}\n` +
       `• Restitution : ${returnDate || "À convenir"}\n` +
       `• Client : ${clientName || "Non renseigné"}\n` +
@@ -789,6 +809,46 @@ function Models() {
 
             {/* Reservation Form */}
             <form onSubmit={handleSendChatReservation}>
+              {clientPromo?.isPromoActive && (() => {
+                const rawP = Number(String(selectedCarForModal?.price || "").split("/")[0].replace(/[^0-9]/g, "")) || 0;
+                const calc = applyPromoDiscount(rawP, clientPromo);
+                return (
+                  <div
+                    style={{
+                      background: "linear-gradient(135deg, #0B0D12 0%, #1f1014 100%)",
+                      color: "#fff",
+                      border: "1.5px solid #E20713",
+                      borderRadius: "10px",
+                      padding: "1.2rem 1.4rem",
+                      marginBottom: "1.6rem",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: "1rem"
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#fca5a5" }}>
+                        🎉 Promo VIP -{clientPromo.promoDiscount}% appliquée automatiquement
+                      </div>
+                      <div style={{ fontSize: "1.2rem", color: "#e2e8f0" }}>
+                        {clientPromo.promoLabel}
+                      </div>
+                    </div>
+                    {calc.applied && (
+                      <div style={{ textAlign: "right" }}>
+                        <div style={{ fontSize: "1.15rem", color: "#94a3b8", textDecoration: "line-through" }}>
+                          {calc.original.toLocaleString("fr-FR")} FCFA/j
+                        </div>
+                        <div style={{ fontSize: "1.65rem", fontWeight: 800, color: "#4ade80" }}>
+                          {calc.finalAmount.toLocaleString("fr-FR")} FCFA/j
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <h4 style={{ fontSize: "1.6rem", fontWeight: 800, color: "#0b0f19", marginBottom: "1.4rem" }}>
                 {isFr ? "Vos Informations de Réservation" : "Your Booking Information"}
               </h4>
