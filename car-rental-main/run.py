@@ -26,16 +26,16 @@ def seed_initial_3m_data():
                 name="3M SERVICES Yaoundé VIP",
                 logo="logorv.png",
                 city="Yaoundé",
-                address="Omnisports, Face Pharmacie Le Bon Berger",
+                address="Yaoundé – Nouvelle Route Omnisports",
                 phone="+237 691 78 64 47",
-                email="contact@3mservice.shop"
+                email="support@3mservice.shop"
             )
             db.session.add(agency)
             db.session.commit()
             print(" Agence 3M SERVICES créée.")
 
         # 2. Super Administrateur 3M
-        admin = User.query.filter_by(email="admin@3mservice.shop").first()
+        admin = User.query.filter_by(role="super_admin").first() or User.query.filter_by(username="admin3m").first()
         if not admin:
             # Mot de passe initial : ADMIN_INITIAL_PASSWORD, sinon aléatoire (affiché une seule fois)
             initial_pw = os.environ.get('ADMIN_INITIAL_PASSWORD') or secrets.token_urlsafe(12)
