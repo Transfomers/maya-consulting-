@@ -1604,12 +1604,12 @@
     </style>
     {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-shell.css') }}?v=3">
-    <link rel=\"stylesheet\" href=\"{{ url_for('static', filename='css/forms.css') }}?v=1\">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-mode.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/forms.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-mode.css') }}?v=2">
 </head>
 
 <body>
-    <script>try{if(localStorage.getItem('theme')==='dark'){document.body.classList.add('dark-mode');}}catch(e){}</script>
+    <script>try{if(localStorage.getItem('theme')==='dark'){document.body.classList.add('dark-mode');document.documentElement.setAttribute('data-bs-theme','dark');}}catch(e){}</script>
     {% set is_admin_page = (request.blueprint == 'admin' or request.path.startswith('/admin') or request.path.startswith('/superadmin')) %}
 
     {% if is_admin_page %}
@@ -2393,6 +2393,7 @@
             const adminThemeIcon = document.getElementById('adminThemeIcon');
             if (mode === 'dark') {
                 document.body.classList.add('dark-mode');
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
                 [themeIcon, themeIconMobile].forEach(function (el) {
                     if (el) { el.classList.remove('bi-moon-fill'); el.classList.add('bi-sun-fill'); }
                 });
@@ -2402,6 +2403,7 @@
                 }
             } else {
                 document.body.classList.remove('dark-mode');
+                document.documentElement.setAttribute('data-bs-theme', 'light');
                 [themeIcon, themeIconMobile].forEach(function (el) {
                     if (el) { el.classList.remove('bi-sun-fill'); el.classList.add('bi-moon-fill'); }
                 });

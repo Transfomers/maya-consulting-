@@ -11,10 +11,10 @@
                 <span class="badge bg-danger text-white px-2 py-0.5 fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">IMMOBILIER & RÉSIDENCES</span>
                 <span class="text-muted small">• TSINGA FACE FECAFOOT</span>
             </div>
-            <h2 class="fw-bold text-dark mb-1" style="font-size: 1.75rem; letter-spacing: -0.5px; color: #101828 !important;">
+            <h2 class="fw-bold text-dark mb-1" style="font-size: 1.75rem; letter-spacing: -0.5px; color: #101828;">
                 Locations d'Appartements VIP
             </h2>
-            <p class="text-muted mb-0" style="font-size: 0.95rem; color: #667085 !important;">
+            <p class="text-muted mb-0" style="font-size: 0.95rem; color: #667085;">
                 Supervision du parc d'appartements meublés grand standing 3M SERVICES, disponibilités en temps réel, tarifs et prestations VIP.
             </p>
         </div>
@@ -34,7 +34,7 @@
     <!-- KPI Summary Row -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-lg-3">
-            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important;">
+            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted fw-semibold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Total Appartements</span>
                     <div class="d-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 32px; background: #eff8ff; color: #175cd3;">
@@ -49,7 +49,7 @@
         </div>
 
         <div class="col-6 col-lg-3">
-            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important;">
+            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted fw-semibold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Disponibles Immédiatement</span>
                     <div class="d-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 32px; background: #ecfdf3; color: #039855;">
@@ -64,7 +64,7 @@
         </div>
 
         <div class="col-6 col-lg-3">
-            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important;">
+            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted fw-semibold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">En Séjour / Réservés</span>
                     <div class="d-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 32px; background: #fff8f0; color: #b54708;">
@@ -79,7 +79,7 @@
         </div>
 
         <div class="col-6 col-lg-3">
-            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important;">
+            <div class="card border-0 shadow-xs h-100 p-3" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted fw-semibold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em;">Emplacement Vedette</span>
                     <div class="d-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 32px; background: #fef3f2; color: #E20713;">
@@ -95,7 +95,7 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="card bg-white border shadow-xs mb-4" style="border-radius: 12px; border-color: #eaecf0 !important;">
+    <div class="card bg-white border shadow-xs mb-4" style="border-radius: 12px; border-color: #eaecf0;">
         <div class="d-flex flex-wrap gap-2 p-3 align-items-center justify-content-between" style="background: #fafbfc; border-radius: 12px;">
             <form method="GET" action="{{ url_for('admin.apartments') }}" class="d-flex flex-wrap gap-2 align-items-center">
                 <div class="input-group input-group-sm" style="max-width: 280px;">
@@ -128,7 +128,7 @@
     <div class="row g-4 mb-4">
         {% for apt in apartments %}
         <div class="col-md-6 col-xl-6">
-            <div class="card border-0 shadow-sm h-100 overflow-hidden" style="border-radius: 16px; border: 1px solid #eaecf0 !important; background: #ffffff; transition: transform 0.2s ease, box-shadow 0.2s ease;">
+            <div class="card border-0 shadow-sm h-100 overflow-hidden" style="border-radius: 16px; border: 1px solid #eaecf0; background: #ffffff; transition: transform 0.2s ease, box-shadow 0.2s ease;">
                 <!-- Image Header with Badges -->
                 <div class="position-relative" style="height: 220px; overflow: hidden; background: #1e293b;">
                     <img src="{{ apt.image or '/Asset/appartements/appartement-meuble-suite-parentale.webp' }}" 

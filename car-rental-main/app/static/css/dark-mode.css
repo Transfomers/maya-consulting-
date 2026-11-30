@@ -1104,3 +1104,256 @@ body.dark-mode .flatpickr-months .flatpickr-month,
 body.dark-mode span.flatpickr-weekday {
     color: var(--dm-ink-2) !important;
 }
+
+/* ==========================================================================
+   COMPREHENSIVE ADMIN & SUPER ADMIN DARK MODE COVERAGE (v2)
+   Handles inline light surfaces, action buttons, modals, calendar, POS,
+   profile, superadmin segments, and newly added components.
+   ========================================================================== */
+
+/* Action Icon Buttons (base.html table row actions) */
+body.dark-mode .table .action-icon-link,
+body.dark-mode .action-icon-link {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink-2) !important;
+}
+body.dark-mode .table .action-icon-link:hover,
+body.dark-mode .action-icon-link:hover {
+    background: var(--dm-surface-hover) !important;
+    border-color: #4b5563 !important;
+    color: #ffffff !important;
+}
+
+/* Modals, Accordions, Code & Badges */
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer {
+    border-color: var(--dm-border) !important;
+}
+body.dark-mode .accordion-item,
+body.dark-mode .accordion-button {
+    background-color: var(--dm-surface) !important;
+    color: var(--dm-ink) !important;
+    border-color: var(--dm-border) !important;
+}
+body.dark-mode .accordion-button:not(.collapsed) {
+    background-color: var(--dm-surface-2) !important;
+    color: #ffffff !important;
+}
+body.dark-mode .badge.bg-light,
+body.dark-mode .badge.text-bg-light {
+    background-color: var(--dm-surface-2) !important;
+    color: var(--dm-ink-2) !important;
+    border-color: var(--dm-border-2) !important;
+}
+body.dark-mode code {
+    color: #fda4af;
+}
+
+/* Catch-all for hardcoded inline light backgrounds & borders inside Admin Main Body */
+body.dark-mode .admin-main-body [style*="background: #ffffff"],
+body.dark-mode .admin-main-body [style*="background:#ffffff"],
+body.dark-mode .admin-main-body [style*="background: #fff;"],
+body.dark-mode .admin-main-body [style*="background:#fff;"],
+body.dark-mode .admin-main-body [style*="background-color: #ffffff"],
+body.dark-mode .admin-main-body [style*="background-color: #fff"],
+body.dark-mode .admin-main-body [style*="background: white"] {
+    background: var(--dm-surface) !important;
+    background-color: var(--dm-surface) !important;
+    color: var(--dm-ink) !important;
+    border-color: var(--dm-border) !important;
+}
+
+body.dark-mode .admin-main-body [style*="background: #fafbfc"],
+body.dark-mode .admin-main-body [style*="background:#fafbfc"],
+body.dark-mode .admin-main-body [style*="background: #f8fafc"],
+body.dark-mode .admin-main-body [style*="background:#f8fafc"],
+body.dark-mode .admin-main-body [style*="background: #f9fafb"],
+body.dark-mode .admin-main-body [style*="background:#f9fafb"],
+body.dark-mode .admin-main-body [style*="background: #f2f4f7"],
+body.dark-mode .admin-main-body [style*="background:#f2f4f7"] {
+    background: var(--dm-surface-2) !important;
+    background-color: var(--dm-surface-2) !important;
+    color: var(--dm-ink) !important;
+    border-color: var(--dm-border-2) !important;
+}
+
+body.dark-mode .admin-main-body [style*="background:#fff5f5"],
+body.dark-mode .admin-main-body [style*="background: #fff5f5"],
+body.dark-mode .admin-main-body [style*="background: #fff8f5"],
+body.dark-mode .admin-main-body [style*="background:#fff8f5"] {
+    background: rgba(226, 7, 19, 0.12) !important;
+    border-color: rgba(226, 7, 19, 0.35) !important;
+    color: var(--dm-ink) !important;
+}
+
+body.dark-mode .admin-main-body [style*="border-color: #eaecf0"],
+body.dark-mode .admin-main-body [style*="border: 1px solid #eaecf0"] {
+    border-color: var(--dm-border) !important;
+}
+
+body.dark-mode .admin-main-body [style*="color: #101828"],
+body.dark-mode .admin-main-body [style*="color:#101828"],
+body.dark-mode .admin-main-body [style*="color: #111827"],
+body.dark-mode .admin-main-body [style*="color: #0f172a"],
+body.dark-mode .admin-main-body [style*="color: #1e293b"] {
+    color: var(--dm-ink) !important;
+}
+
+body.dark-mode .admin-main-body [style*="color: #475467"],
+body.dark-mode .admin-main-body [style*="color: #344054"],
+body.dark-mode .admin-main-body [style*="color: #667085"] {
+    color: var(--dm-muted) !important;
+}
+
+/* Dashboard KPIs & Movements */
+body.dark-mode .kpi4-card,
+body.dark-mode .kpi-test-note,
+body.dark-mode .live-pill {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .kpi4-value {
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .kpi4-label,
+body.dark-mode .kpi4-sub,
+body.dark-mode .kpi4-foot,
+body.dark-mode .move-time {
+    color: var(--dm-muted) !important;
+}
+body.dark-mode .move-item {
+    border-color: var(--dm-border) !important;
+}
+body.dark-mode .move-item:hover {
+    background: var(--dm-surface-hover) !important;
+}
+
+/* Profile & Settings (profile.html) */
+body.dark-mode .ops-nav,
+body.dark-mode .ops-table,
+body.dark-mode .notif-item,
+body.dark-mode .quick-actions,
+body.dark-mode .quick-action-btn {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .ops-nav-link {
+    color: var(--dm-ink-2) !important;
+}
+body.dark-mode .ops-nav-link:hover,
+body.dark-mode .ops-nav-link.active {
+    background: var(--dm-surface-2) !important;
+    color: #ffffff !important;
+}
+body.dark-mode .notif-item.unread-notif {
+    background: rgba(226, 7, 19, 0.12) !important;
+    border-color: rgba(226, 7, 19, 0.35) !important;
+}
+
+/* Calendar (calendar.html) */
+body.dark-mode .cal-toolbar,
+body.dark-mode .day-btn,
+body.dark-mode .panel-stat,
+body.dark-mode .panel-close,
+body.dark-mode .btn-toggle-sidebar,
+body.dark-mode .passenger-table {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink) !important;
+}
+
+/* Chats (chats.html) — quick replies bar, expanded mode & Super Admin audit modal */
+body.dark-mode .chat-page-wrapper.is-expanded {
+    background: var(--dm-canvas) !important;
+}
+body.dark-mode .chat-quick-bar,
+body.dark-mode .chat-quick-pill,
+body.dark-mode .chat-quick-pill-add,
+body.dark-mode .chat-attach-card,
+body.dark-mode .chat-mobile-back-btn {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .chat-quick-pill:hover {
+    background: var(--dm-surface-hover) !important;
+    border-color: var(--dm-brand) !important;
+}
+body.dark-mode .sa-audit-card {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    border-left-color: #E20713 !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .sa-audit-card.is-client-del {
+    border-left-color: #f59e0b !important;
+}
+body.dark-mode .sa-audit-original-box {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink) !important;
+}
+
+/* Teller POS (teller_pos.html) */
+body.dark-mode .summary-vehicle-row,
+body.dark-mode .vehicle-qty-btn,
+body.dark-mode .vehicle-thumb-wrap {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .vehicle-picker-card.selected {
+    background: rgba(226, 7, 19, 0.14) !important;
+    border-color: #E20713 !important;
+}
+
+/* Super Admin extras (superadmin.css) */
+body.dark-mode .sa-segment {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+}
+body.dark-mode .sa-segment a {
+    color: var(--dm-ink-2) !important;
+    border-right-color: var(--dm-border-2) !important;
+}
+body.dark-mode .sa-segment a.is-active {
+    background: var(--dm-brand) !important;
+    color: #ffffff !important;
+}
+body.dark-mode .sa-matrix__group td {
+    background: var(--dm-surface-2) !important;
+    color: var(--dm-ink) !important;
+}
+body.dark-mode .sa-auth__card,
+body.dark-mode .sa-danger-zone {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+}
+body.dark-mode .sa-health {
+    border-bottom-color: var(--dm-border) !important;
+    color: var(--dm-ink-2) !important;
+}
+
+/* Misc Admin subpages (contracts, invoices, properties, parcels) */
+body.dark-mode .ct-af,
+body.dark-mode .ct-count,
+body.dark-mode .cd-icon-btn,
+body.dark-mode .cd-preview,
+body.dark-mode .cd-step,
+body.dark-mode .cf-files,
+body.dark-mode .inv-af,
+body.dark-mode .inv-count,
+body.dark-mode .inv-doc__totals,
+body.dark-mode .pf-step-pill,
+body.dark-mode .pf-tab__num,
+body.dark-mode .dashboard-header-card,
+body.dark-mode .ops-revenue-card,
+body.dark-mode .map-simulation,
+body.dark-mode .super-subnav-link {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: var(--dm-ink) !important;
+}

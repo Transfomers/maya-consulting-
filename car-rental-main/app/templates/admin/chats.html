@@ -21,6 +21,13 @@
             </nav>
         </div>
         <div class="d-flex align-items-center gap-2">
+            {% if is_super_admin %}
+            <button type="button" id="saDeletedMsgsBtn" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 fw-semibold" style="border-radius: 8px; height: 34px;" onclick="openDeletedMessagesModal()" title="Voir tous les messages supprimés (clients et admins)">
+                <i class="bi bi-shield-exclamation"></i>
+                <span class="d-none d-sm-inline">Messages supprimés</span>
+                <span class="badge bg-danger text-white rounded-pill" id="saDeletedMsgsBadge">{{ deleted_messages_all|length }}</span>
+            </button>
+            {% endif %}
             <button type="button" id="chatHeaderRefreshBtn" class="chat-header-square-btn" onclick="handleHeaderRefresh()" title="Actualiser la messagerie" aria-label="Actualiser la messagerie">
                 <i class="bi bi-arrow-clockwise"></i>
             </button>
@@ -223,7 +230,7 @@
             </div>
 
             <!-- Messages Stream Canvas -->
-            <div class="chat-messages-stream" id="chatMessagesStream" data-client-name="{{ active_name }}" data-client-initials="{{ active_initials }}" data-client-avatar="{{ active_chat.clientAvatar or '' }}" data-admin-initials="{{ admin_initials }}">
+            <div class="chat-messages-stream" id="chatMessagesStream" data-client-name="{{ active_name }}" data-client-initials="{{ active_initials }}" data-client-avatar="{{ active_chat.clientAvatar or '' }}" data-admin-initials="{{ admin_initials }}" data-is-super-admin="{{ '1' if is_super_admin else '0' }}">
                 {% set date_ns = namespace(last_date='') %}
                 {% for msg in active_chat.messages %}
                 {% set msg_date = msg.timestamp[:10] if msg.timestamp else '' %}
@@ -288,6 +295,26 @@
 
                             <div class="chat-bubble {% if is_admin %}chat-bubble-out{% else %}chat-bubble-in{% endif %} msg-bubble-content {% if msg.isDeleted %}fst-italic opacity-75{% endif %}">
                                 {% if msg.text %}<div class="msg-text-span chat-msg-text" data-raw-text="{{ msg.text }}">{{ msg.text }}</div>{% endif %}
+                                {% if is_super_admin and msg.isDeleted %}
+                                <div class="sa-deleted-reveal mt-2" data-sa-reveal="1">
+                                    <div class="sa-deleted-reveal-head">
+                                        <i class="bi bi-shield-lock-fill me-1"></i>
+                                        <span>Audit Super Admin &bull; Supprimé par {% if msg.deletedBy == 'client' %}le client{% else %}l'admin{% endif %}{% if msg.deletedByName %} ({{ msg.deletedByName }}){% endif %}{% if msg.deletedAt %} &bull; {{ msg.deletedAt[:16]|replace('T', ' ') }}{% endif %}</span>
+                                    </div>
+                                    <div class="sa-deleted-reveal-body">
+                                        {% if msg.originalText %}
+                                        <span>{{ msg.originalText }}</span>
+                                        {% else %}
+                                        <span class="opacity-75">Contenu original non archivé (supprimé avant activation de l'audit).</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if msg.originalAttachment and msg.originalAttachment.url %}
+                                    <div class="mt-1">
+                                        <a href="{{ msg.originalAttachment.url }}" target="_blank" rel="noopener" class="small text-decoration-underline" style="color: inherit;"><i class="bi bi-paperclip me-1"></i>Voir la pièce jointe supprimée</a>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                {% endif %}
                                 {% set att = msg.attachment %}
                                 {% if att and att.type == 'image' %}
                                 <a class="chat-attach-photo" href="{{ att.url }}" target="_blank" rel="noopener"><img src="{{ att.url }}" alt="Photo envoyée" loading="lazy"></a>
@@ -588,7 +615,86 @@
     </div>
 </div>
 
+{% if is_super_admin %}
+<!-- Modal: Super Admin Deleted Messages Audit -->
+<div class="modal fade" id="deletedMessagesAuditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+            <div class="modal-header border-bottom" style="background:#0B0D12;color:#fff;border-radius:14px 14px 0 0;">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0"><i class="bi bi-shield-exclamation text-danger me-2"></i>Audit Super Admin — Messages supprimés</h6>
+                    <small class="text-white-50" style="font-size:0.74rem;">Tous les messages supprimés par les clients et par l'administration sur le site</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Filtrer par auteur de suppression">
+                        <button type="button" class="btn btn-dark active" data-sa-filter="all" onclick="setDeletedAuditFilter('all', this)">Tous</button>
+                        <button type="button" class="btn btn-outline-dark" data-sa-filter="client" onclick="setDeletedAuditFilter('client', this)">Par Client</button>
+                        <button type="button" class="btn btn-outline-dark" data-sa-filter="admin" onclick="setDeletedAuditFilter('admin', this)">Par Admin</button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="text" id="saDeletedSearchInput" class="form-control form-control-sm" placeholder="Filtrer par client ou texte..." style="width: 210px;" oninput="renderDeletedMessagesList()">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadDeletedMessagesAudit()" title="Actualiser">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="saDeletedMessagesList" class="d-flex flex-column gap-2">
+                    <div class="text-center text-muted py-4 small">Chargement de l'audit...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <style>
+.sa-deleted-reveal {
+    font-style: normal !important;
+    background: rgba(11, 13, 18, 0.92);
+    color: #f8fafc;
+    border: 1px dashed rgba(226, 7, 19, 0.75);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+.sa-deleted-reveal-head {
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: #fca5a5;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.sa-deleted-reveal-body {
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #ffffff;
+}
+.sa-audit-card {
+    border: 1px solid #e5e7eb;
+    border-left: 4px solid #E20713;
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fff;
+}
+.sa-audit-card.is-client-del {
+    border-left-color: #f59e0b;
+}
+.sa-audit-original-box {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+    color: #0f172a;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
 .chat-page-wrapper.is-expanded {
     position: fixed;
     inset: 0;
@@ -1334,7 +1440,7 @@
     border-radius: 10px;
     padding: 6px;
     min-width: 190px;
-    border: 1px solid #eaecf0 !important;
+    border: 1px solid #eaecf0;
 }
 .chat-quick-replies-menu {
     min-width: 280px;
@@ -1493,7 +1599,7 @@
     min-width: 220px;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.92);
-    color: #101828 !important;
+    color: #101828;
     text-decoration: none;
 }
 .chat-bubble-in .chat-attach-card { background: #f9fafb; border: 1px solid #eaecf0; }
@@ -1972,8 +2078,12 @@ async function pollMessages(manual = false) {
                         textSpan.innerHTML = formatMessageText(msg.text || '');
                     }
                     if (msg.isDeleted) {
-                        row.querySelector('.msg-bubble-content')?.classList.add('fst-italic', 'opacity-75');
+                        const bubble = row.querySelector('.msg-bubble-content');
+                        bubble?.classList.add('fst-italic', 'opacity-75');
                         row.querySelector('.msg-actions-dropdown')?.remove();
+                        if (isSuperAdminMode() && bubble && !bubble.querySelector('[data-sa-reveal="1"]')) {
+                            bubble.insertAdjacentHTML('beforeend', superAdminDeletedRevealHtml(msg));
+                        }
                     }
                 }
             }
@@ -2127,6 +2237,7 @@ function appendMessageBubble(msg) {
                 ${outDropdown}
                 <div class="chat-bubble ${isAdmin ? 'chat-bubble-out' : 'chat-bubble-in'} msg-bubble-content ${msg.isDeleted ? 'fst-italic opacity-75' : ''}">
                     ${msg.text ? `<div class="msg-text-span chat-msg-text" data-raw-text="${escapeHtml(msg.text)}">${formatMessageText(msg.text)}</div>` : ''}
+                    ${(isSuperAdminMode() && msg.isDeleted) ? superAdminDeletedRevealHtml(msg) : ''}
                     ${attachmentHtml(msg.attachment)}
                     ${carHtml}
                 </div>
@@ -2483,5 +2594,140 @@ async function clearActiveThread() {
         input.setSelectionRange(pos, pos);
     });
 })();
+
+/* ── Super Admin: Deleted Messages Audit (inline + modal) ─────────────── */
+function isSuperAdminMode() {
+    const el = document.getElementById('chatMessagesStream');
+    return Boolean((el && el.getAttribute('data-is-super-admin') === '1') || document.getElementById('saDeletedMsgsBtn'));
+}
+
+function superAdminDeletedRevealHtml(msg) {
+    if (!msg) return '';
+    const byLabel = msg.deletedBy === 'client' ? 'le client' : "l'admin";
+    const byName = msg.deletedByName ? ` (${escapeHtml(msg.deletedByName)})` : '';
+    const when = msg.deletedAt ? ` &bull; ${escapeHtml(String(msg.deletedAt).slice(0, 16).replace('T', ' '))}` : '';
+    const origBody = msg.originalText
+        ? `<span>${formatMessageText(msg.originalText)}</span>`
+        : `<span class="opacity-75">Contenu original non archivé (supprimé avant activation de l'audit).</span>`;
+    const attUrl = msg.originalAttachment && msg.originalAttachment.url ? escapeHtml(msg.originalAttachment.url) : '';
+    const attHtml = attUrl
+        ? `<div class="mt-1"><a href="${attUrl}" target="_blank" rel="noopener" class="small text-decoration-underline" style="color:inherit;"><i class="bi bi-paperclip me-1"></i>Voir la pièce jointe supprimée</a></div>`
+        : '';
+    return `<div class="sa-deleted-reveal mt-2" data-sa-reveal="1">
+        <div class="sa-deleted-reveal-head">
+            <i class="bi bi-shield-lock-fill me-1"></i>
+            <span>Audit Super Admin &bull; Supprimé par ${byLabel}${byName}${when}</span>
+        </div>
+        <div class="sa-deleted-reveal-body">${origBody}</div>
+        ${attHtml}
+    </div>`;
+}
+
+let _saDeletedCache = {{ deleted_messages_all|tojson if is_super_admin else '[]' }};
+let _saDeletedFilter = 'all';
+
+function setDeletedAuditFilter(filter, btnEl) {
+    _saDeletedFilter = filter || 'all';
+    document.querySelectorAll('[data-sa-filter]').forEach((b) => {
+        const isActive = b.getAttribute('data-sa-filter') === _saDeletedFilter;
+        b.classList.toggle('btn-dark', isActive);
+        b.classList.toggle('active', isActive);
+        b.classList.toggle('btn-outline-dark', !isActive);
+    });
+    renderDeletedMessagesList();
+}
+
+function renderDeletedMessagesList() {
+    const container = document.getElementById('saDeletedMessagesList');
+    if (!container) return;
+    const q = (document.getElementById('saDeletedSearchInput')?.value || '').trim().toLowerCase();
+    const list = (_saDeletedCache || []).filter((item) => {
+        if (_saDeletedFilter === 'client' && item.deletedBy !== 'client') return false;
+        if (_saDeletedFilter === 'admin' && item.deletedBy !== 'admin') return false;
+        if (q) {
+            const hay = `${item.clientName || ''} ${item.clientPhone || ''} ${item.senderName || ''} ${item.deletedByName || ''} ${item.originalText || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    if (!list.length) {
+        container.innerHTML = `<div class="text-center text-muted py-4 small"><i class="bi bi-check-circle fs-4 d-block mb-1 text-secondary"></i>Aucun message supprimé trouvé pour ce filtre.</div>`;
+        return;
+    }
+
+    container.innerHTML = list.map((item) => {
+        const isClientDel = item.deletedBy === 'client';
+        const delBadge = isClientDel
+            ? `<span class="badge bg-warning text-dark">Supprimé par Client</span>`
+            : `<span class="badge bg-danger text-white">Supprimé par Admin</span>`;
+        const senderBadge = item.sender === 'admin'
+            ? `<span class="badge bg-dark text-white">Envoyé par Admin</span>`
+            : `<span class="badge bg-secondary text-white">Envoyé par Client</span>`;
+        const reasonTag = item.reason === 'thread_cleared' || item.reason === 'thread_deleted'
+            ? `<span class="badge bg-light text-dark border">Discussion vidée</span>`
+            : '';
+        const when = escapeHtml(String(item.deletedAt || item.sentAt || '').slice(0, 16).replace('T', ' '));
+        const origText = item.originalText
+            ? formatMessageText(item.originalText)
+            : `<span class="text-muted fst-italic">Contenu original non archivé</span>`;
+        const attUrl = item.originalAttachment && item.originalAttachment.url ? escapeHtml(item.originalAttachment.url) : '';
+        const attHtml = attUrl
+            ? `<div class="mt-1"><a href="${attUrl}" target="_blank" rel="noopener" class="small text-danger fw-semibold"><i class="bi bi-paperclip me-1"></i>Ouvrir la pièce jointe supprimée</a></div>`
+            : '';
+        const threadUrl = `/admin/chats?client_id=${encodeURIComponent(item.chatId || item.clientId || '')}`;
+        return `<div class="sa-audit-card ${isClientDel ? 'is-client-del' : ''}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                    <strong class="text-dark">${escapeHtml(item.clientName || 'Client')}</strong>
+                    ${item.clientPhone ? `<span class="text-muted small">(${escapeHtml(item.clientPhone)})</span>` : ''}
+                    ${delBadge}
+                    ${senderBadge}
+                    ${reasonTag}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <small class="text-muted"><i class="bi bi-clock me-1"></i>${when}</small>
+                    <a href="${threadUrl}" class="btn btn-xs btn-outline-dark py-0 px-2" style="font-size:0.72rem;">Ouvrir</a>
+                </div>
+            </div>
+            <div class="small text-muted mb-1">
+                Auteur : <strong>${escapeHtml(item.senderName || '—')}</strong> &bull; Supprimé par : <strong>${escapeHtml(item.deletedByName || (isClientDel ? 'Client' : 'Admin'))}</strong>
+            </div>
+            <div class="sa-audit-original-box">${origText}${attHtml}</div>
+        </div>`;
+    }).join('');
+}
+
+async function loadDeletedMessagesAudit() {
+    const container = document.getElementById('saDeletedMessagesList');
+    if (container) {
+        container.innerHTML = `<div class="text-center text-muted py-4 small">Chargement des messages supprimés...</div>`;
+    }
+    try {
+        const res = await fetch('/admin/chats/deleted-messages', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.success) {
+            _saDeletedCache = data.deleted_messages || [];
+            const badge = document.getElementById('saDeletedMsgsBadge');
+            if (badge) badge.textContent = String(_saDeletedCache.length);
+            renderDeletedMessagesList();
+        }
+    } catch (err) {
+        if (container) {
+            container.innerHTML = `<div class="alert alert-danger small mb-0">Impossible de charger l'audit des messages supprimés.</div>`;
+        }
+    }
+}
+
+function openDeletedMessagesModal() {
+    const modalEl = document.getElementById('deletedMessagesAuditModal');
+    if (!modalEl) return;
+    renderDeletedMessagesList();
+    if (window.bootstrap && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+    loadDeletedMessagesAudit();
+}
 </script>
 {% endblock %}

@@ -239,7 +239,7 @@
                 </div>
 
                 <!-- Messages Stream -->
-                <div class="p-3 rounded-3 border mb-3 overflow-auto d-flex flex-column gap-2" style="max-height: 320px; min-height: 180px; background: #f8fafc; border-color: #eaecf0 !important;" id="userProfileChatStream">
+                <div class="p-3 rounded-3 border mb-3 overflow-auto d-flex flex-column gap-2" style="max-height: 320px; min-height: 180px; background: #f8fafc; border-color: #eaecf0;" id="userProfileChatStream">
                     {% if chat and chat.messages %}
                         {% for msg in chat.messages %}
                         <div class="d-flex flex-column {% if msg.sender == 'admin' %}align-items-end{% else %}align-items-start{% endif %}">
