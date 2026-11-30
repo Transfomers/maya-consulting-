@@ -14,12 +14,33 @@ body.dark-mode {
     --dm-ink: #f3f4f6;
     --dm-ink-2: #d1d5db;
     --dm-muted: #9ca3af;
-    --dm-brand: #FF5B35;
-    --dm-brand-soft: rgba(255, 91, 53, 0.16);
+    --dm-brand: #E20713;
+    --dm-brand-soft: rgba(226, 7, 19, 0.16);
 
     background: var(--dm-canvas) !important;
     color: var(--dm-ink) !important;
     color-scheme: dark;
+}
+
+/* Override admin-shell.css tokens so EVERY shell & superadmin component inherits dark theme */
+body.dark-mode .admin-layout-wrapper {
+    --ink: #f3f4f6;
+    --ink-2: #d1d5db;
+    --muted: #9ca3af;
+    --line: #1f2937;
+    --surface: #111827;
+    --canvas: #0b0f19;
+    --brand-soft: rgba(226, 7, 19, 0.18);
+}
+
+body.dark-mode .admin-layout-wrapper .sidebar-nav-item:hover {
+    background: var(--dm-surface-hover) !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .admin-layout-wrapper .sidebar-nav-item.active {
+    background: var(--dm-brand-soft) !important;
+    color: #ffffff !important;
 }
 
 /* ── Admin & Super Admin Shell ── */
@@ -457,6 +478,11 @@ body.dark-mode .sa-chip.is-active {
     color: #ffffff !important;
 }
 
+body.dark-mode .sa-table {
+    background: var(--dm-surface) !important;
+    color: var(--dm-ink-2) !important;
+}
+
 body.dark-mode .sa-table th {
     background: var(--dm-surface-2) !important;
     color: var(--dm-muted) !important;
@@ -464,12 +490,40 @@ body.dark-mode .sa-table th {
 }
 
 body.dark-mode .sa-table td {
+    background: var(--dm-surface) !important;
     color: var(--dm-ink-2) !important;
     border-bottom-color: var(--dm-border) !important;
 }
 
 body.dark-mode .sa-table tr.is-clickable:hover td {
     background: var(--dm-surface-hover) !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .sa-filters .form-control,
+body.dark-mode .sa-filters .form-select,
+body.dark-mode select option {
+    background-color: var(--dm-surface-2) !important;
+    color: var(--dm-ink) !important;
+    border-color: var(--dm-border-2) !important;
+}
+
+body.dark-mode .btn-dark {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .btn-dark:hover {
+    background-color: var(--dm-surface-hover) !important;
+    border-color: #4b5563 !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .sa-kpi:hover {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-2) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
 }
 
 body.dark-mode .sa-code {
