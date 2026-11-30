@@ -18,9 +18,12 @@
       "photos": [
         "/images/cars/flotte/landcruiser.webp"
       ],
-      "isPromo": false,
+      "isPromo": true,
       "description": "Toyota Land Cruiser — 130 000 & 150 000 FCFA / jour.",
-      "altPrice": 150000
+      "altPrice": 150000,
+      "promoPrice": 130000,
+      "regularPrice": 150000,
+      "promoBadge": "OFFRE VIP"
     },
     {
       "id": "bus-3",
@@ -42,7 +45,7 @@
         "/images/cars/flotte/prado-side.webp",
         "/images/cars/flotte/prado.webp"
       ],
-      "isPromo": false,
+      "isPromo": true,
       "description": "Toyota Prado — 100 000 & 120 000 FCFA / jour.",
       "altPrice": 120000,
       "photoLabels": [
@@ -50,7 +53,10 @@
         "Version 4x4 Tout-Terrain",
         "Profil Latéral 4x4",
         "Vue Catalogue Officiel"
-      ]
+      ],
+      "promoPrice": 100000,
+      "regularPrice": 120000,
+      "promoBadge": "OFFRE VIP"
     },
     {
       "id": "bus-8",
@@ -138,14 +144,17 @@
         "/images/cars/flotte/berline-interior.webp",
         "/images/cars/flotte/berline-carte.webp"
       ],
-      "isPromo": false,
+      "isPromo": true,
       "description": "Berline Toyota — 60 000 FCFA / jour.",
       "photoLabels": [
         "Vue 3/4 Avant",
         "Vue 3/4 Arrière",
         "Intérieur & Poste de conduite",
         "Vue Catalogue Officiel"
-      ]
+      ],
+      "promoPrice": 60000,
+      "regularPrice": 75000,
+      "promoBadge": "PROMO"
     },
     {
       "id": "bus-9",
@@ -168,14 +177,17 @@
         "/images/cars/flotte/range-rover-dashboard.webp",
         "/images/cars/flotte/range-rover-interior.webp"
       ],
-      "isPromo": false,
+      "isPromo": true,
       "description": "Range Rover R-Dynamic — SUV de luxe cuir bi-ton, double écran tactile & confort VIP.",
       "photoLabels": [
         "Vue 3/4 Avant",
         "Vue Studio Prestige",
         "Cockpit R-Dynamic & Double Écran",
         "Intérieur Cuir Bi-ton"
-      ]
+      ],
+      "promoPrice": 150000,
+      "regularPrice": 175000,
+      "promoBadge": "PRESTIGE VIP"
     },
     {
       "id": "bus-10",
@@ -255,7 +267,7 @@
       "img": "/images/cars/toyota-landcruiser-v8-black.webp",
       "image": "/images/cars/toyota-landcruiser-v8-black.webp",
       "description": "Toyota Land Cruiser V8 LC300 VIP • 7 places cuir • Climatisation intégrale.",
-      "isPromo": true,
+      "isPromo": false,
       "regularPrice": 130000,
       "promoPrice": 80000,
       "promoBadge": "OFFRE VIP EXCLUSIVE",
