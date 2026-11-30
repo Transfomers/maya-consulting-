@@ -1751,6 +1751,7 @@ class RentalRequest(db.Model):
     duration_hours = db.Column(db.Float, nullable=True)
     driver_required = db.Column(db.Boolean, nullable=False, default=True)
     driver_return_required = db.Column(db.Boolean, nullable=False, default=False)  # retour à vide du véhicule
+    return_mode = db.Column(db.String(40), nullable=True, default='driver_to_base')
     passengers = db.Column(db.Integer, nullable=True)
     notes = db.Column(db.String(1000), nullable=True)
     estimated_price = db.Column(db.Float, nullable=True)      # vide = sur devis
@@ -1773,8 +1774,24 @@ class RentalRequest(db.Model):
     client = db.relationship('User', foreign_keys=[client_id])
     trip = db.relationship('Trip', foreign_keys=[trip_id])
 
-    TYPES = {'one_way': 'Aller simple', 'round_trip': 'Aller-retour', 'disposal': 'Mise à disposition'}
+    TYPES = {
+        'one_way': 'Aller simple',
+        'round_trip': 'Aller-retour',
+        'disposal': 'Mise à disposition',
+        'self_drive': 'Location sans chauffeur',
+    }
+    RETURN_MODES = {
+        'driver_to_base': 'Chauffeur ramène le véhicule à la base',
+        'client_to_agency': 'Client restitue le véhicule au lieu convenu',
+        'stay_at_destination': 'Véhicule reste à destination pour autre mission',
+        'collected_by_driver': 'Véhicule récupéré par un autre chauffeur agréé',
+        'alternative_location': 'Restitution à un autre lieu convenu',
+    }
     STATUSES = {'pending': 'À traiter', 'confirmed': 'Confirmée', 'converted': 'Mission créée', 'cancelled': 'Annulée'}
+
+    @property
+    def return_mode_label(self):
+        return self.RETURN_MODES.get(self.return_mode or 'driver_to_base', self.return_mode or '—')
 
     @property
     def type_label(self):

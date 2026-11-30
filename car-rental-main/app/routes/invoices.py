@@ -522,18 +522,24 @@ def detail(invoice_id):
 @admin_required
 def edit(invoice_id):
     inv = _scoped_invoices().filter_by(id=invoice_id).first_or_404()
+    is_finalized = (inv.status in ('paid', 'cancelled'))
     if request.method == 'POST':
         from app.utils.security import validate_csrf_token
         token = request.form.get('csrf_token') or request.headers.get('X-CSRFToken')
         if not validate_csrf_token(token):
             abort(400)
+        if is_finalized and current_user.role != 'super_admin':
+            flash(f"La facture {inv.reference} est finalisée ({inv.status}) et ne peut être modifiée que par le Super Admin.", 'danger')
+            return redirect(url_for('invoices.detail', invoice_id=inv.id))
+        old_total = inv.total_amount
         ok, errors = _save_invoice(inv, request.form)
         if not ok:
             for err in errors:
                 flash(err, 'danger')
         else:
             db.session.commit()
-            log_audit('INVOICE_UPDATED', 'Invoice', inv.id, f"Facture {inv.reference} mise à jour")
+            audit_action = 'INVOICE_MODIFIED_FINALIZED' if is_finalized else 'INVOICE_UPDATED'
+            log_audit(audit_action, 'Invoice', inv.id, f"Facture {inv.reference} mise à jour (ancien total: {old_total} -> {inv.total_amount})")
             flash(f"Facture {inv.reference} mise à jour.", 'success')
             return redirect(url_for('invoices.detail', invoice_id=inv.id))
 

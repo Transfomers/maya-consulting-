@@ -2722,6 +2722,56 @@ app.get("/api/clients/promo-status", (req, res) => {
   res.json({ success: true, ...promo });
 });
 
+// Client rental extension request (pending admin availability check & approval)
+app.post("/api/bookings/:id/request-extension", (req, res) => {
+  const bookingId = String(req.params.id || "").trim();
+  const body = req.body || {};
+  const requestedReturnDate = String(body.requestedReturnDate || body.newReturnDate || "").trim();
+  const extraDays = Number(body.extraDays || 0);
+  const reason = String(body.reason || "").trim().slice(0, 400);
+  if (!requestedReturnDate && !(extraDays > 0)) {
+    return res.status(400).json({ error: "Indiquez la nouvelle date de retour souhaitée ou le nombre de jours supplémentaires." });
+  }
+  const db = readDb();
+  const booking = (db.bookings || []).find((b) => String(b.id) === bookingId || String(b.bookingCode || "") === bookingId);
+  if (!booking) {
+    return res.status(404).json({ error: "Réservation introuvable." });
+  }
+  if (String(booking.status || "").toLowerCase().includes("annul")) {
+    return res.status(400).json({ error: "Impossible de prolonger une réservation annulée." });
+  }
+  const now = new Date().toISOString();
+  const extReq = {
+    id: `EXT-${Date.now()}`,
+    bookingId: booking.id,
+    customerName: booking.customerName || body.name || "Client",
+    customerPhone: booking.customerPhone || body.phone || "",
+    customerEmail: booking.customerEmail || body.email || "",
+    itemName: booking.carName || booking.itemName || "Véhicule",
+    currentReturnDate: booking.dropTime || booking.endDate || "",
+    requestedReturnDate,
+    extraDays: extraDays > 0 ? extraDays : null,
+    reason,
+    status: "pending",
+    createdAt: now
+  };
+  db.extensionRequests = db.extensionRequests || [];
+  db.extensionRequests.unshift(extReq);
+  booking.pendingExtension = extReq;
+  writeDb(db);
+  notifyAdminOfClientMessage({
+    kind: "extension",
+    name: extReq.customerName,
+    phone: extReq.customerPhone,
+    email: extReq.customerEmail,
+    text: `⏱️ Demande de prolongation (${extReq.itemName}) — Nouvelle date souhaitée : ${requestedReturnDate || `+${extraDays} jour(s)`}${reason ? ` · Motif : ${reason}` : ""}`,
+    ref: extReq.id,
+    threadId: booking.accountNumber || booking.customerPhone || extReq.id,
+    accountNumber: booking.accountNumber || ""
+  });
+  res.status(201).json({ success: true, extensionRequest: extReq });
+});
+
 function sanitizeMessageForClient(msg) {
   if (!msg || typeof msg !== "object") return msg;
   const { originalText, originalAttachment, deletedBy, deletedByName, ...safeMsg } = msg;

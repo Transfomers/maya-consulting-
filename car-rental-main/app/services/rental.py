@@ -50,6 +50,7 @@ def options():
         'cities': cities,
         'vehicles': [{'id': b.id, 'name': f'{b.brand or ""} {b.model}'.strip(), 'seats': b.capacity} for b in bookable_vehicles()],
         'tripTypes': TYPES,
+        'returnModes': RentalRequest.RETURN_MODES,
     }
 
 
@@ -109,7 +110,7 @@ def parse(data, partial=False):
 
     v['return_at'], v['duration_hours'] = None, None
     v['return_address'], v['return_notes'] = None, None
-    if v['trip_type'] == 'round_trip':
+    if v['trip_type'] in ('round_trip', 'self_drive'):
         v['return_address'] = _txt(data.get('returnAddress'), 200) or None
         v['return_notes'] = _txt(data.get('returnNotes'), 300) or None
         ret = _dt(data.get('returnAt'))
@@ -118,7 +119,7 @@ def parse(data, partial=False):
         elif dep and ret <= dep:
             errors['returnAt'] = 'Le retour doit être après le départ.'
         elif dep and (ret - dep) > timedelta(days=60):
-            errors['returnAt'] = 'Un aller-retour est limité à 60 jours.'
+            errors['returnAt'] = 'La durée maximale est de 60 jours.'
         v['return_at'] = ret
     elif v['trip_type'] == 'disposal':
         try:
@@ -130,10 +131,19 @@ def parse(data, partial=False):
         else:
             v['duration_hours'] = hours
 
-    # La location porte sur le véhicule seul : un chauffeur n'est prévu que s'il est explicitement demandé
-    v['driver_required'] = data.get('driverRequired') in (True, 'true', '1', 1)
-    # Aller simple : le véhicule ne reste jamais à destination, son retour à vide est compté
-    v['driver_return_required'] = v['trip_type'] == 'one_way'
+    # Configuration du chauffeur et du mode de restitution (5 scénarios)
+    if v['trip_type'] == 'self_drive':
+        v['driver_required'] = False
+        default_rm = 'client_to_agency'
+    else:
+        v['driver_required'] = data.get('driverRequired') in (True, 'true', '1', 1)
+        default_rm = 'driver_to_base'
+    rm = (data.get('returnMode') or default_rm).strip()
+    if rm not in RentalRequest.RETURN_MODES:
+        rm = default_rm
+    v['return_mode'] = rm
+    # Retour à vide compté si aller simple avec retour à la base ou collecte par un autre chauffeur
+    v['driver_return_required'] = (v['trip_type'] == 'one_way' and rm in ('driver_to_base', 'collected_by_driver'))
 
     passengers = _int(data.get('passengers'))
     if passengers is not None and vehicle and not 1 <= passengers <= vehicle.capacity:
@@ -196,7 +206,7 @@ def quote(v):
 def window(v, rule=None):
     """Période pendant laquelle le véhicule et le chauffeur sont mobilisés."""
     start = v['departure_at']
-    if v['trip_type'] == 'round_trip':
+    if v['trip_type'] in ('round_trip', 'self_drive'):
         return start, v['return_at']
     if v['trip_type'] == 'disposal':
         return start, start + timedelta(hours=v['duration_hours'])

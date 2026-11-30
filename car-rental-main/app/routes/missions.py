@@ -293,8 +293,8 @@ def _all_mission_vehicle_ids(trip):
     return ids
 
 
-def check_vehicle_availability(bus_id, start_dt, end_dt, exclude_trip_id=None):
-    """Enforce fleet availability rules: maintenance, inactive status, and overlapping missions."""
+def check_vehicle_availability(bus_id, start_dt, end_dt, exclude_trip_id=None, buffer_minutes=60):
+    """Operational vehicle availability check: maintenance, active status, overlap + turnaround buffer."""
     bus = Bus.query.filter_by(id=int(bus_id), is_deleted=False).first()
     if not bus:
         return False, "Véhicule introuvable dans la flotte."
@@ -304,13 +304,14 @@ def check_vehicle_availability(bus_id, start_dt, end_dt, exclude_trip_id=None):
         return False, f"Véhicule {bus.bus_number} inactif ou indisponible ({bus.status})."
 
     closed_statuses = ['cancelled', 'rejected', 'interrupted', 'no_show', 'completed', 'closed', 'returned', 'archived']
-    day_start = datetime.combine(start_dt.date(), datetime.min.time())
-    day_end = datetime.combine(end_dt.date(), datetime.max.time())
+    buf = timedelta(minutes=max(0, int(buffer_minutes or 0)))
+    win_start = start_dt - buf
+    win_end = end_dt + buf
     active_trips = Trip.query.filter(
         Trip.is_deleted == False,
         Trip.status.notin_(closed_statuses),
-        Trip.departure_time <= day_end,
-        Trip.arrival_time >= day_start,
+        Trip.departure_time < win_end,
+        Trip.arrival_time > win_start,
     ).all()
 
     for t in active_trips:
@@ -318,15 +319,16 @@ def check_vehicle_availability(bus_id, start_dt, end_dt, exclude_trip_id=None):
             continue
         if bus.id in _all_mission_vehicle_ids(t):
             ref = t.mission_ref or f"#{t.id}"
+            overlap_type = "en conflit horaire" if (t.departure_time < end_dt and t.arrival_time > start_dt) else f"trop proche (battement {buffer_minutes} min requis)"
             return False, (
-                f"Conflit véhicule : {bus.brand or ''} {bus.model or ''} ({bus.bus_number}) est déjà en mission le même jour sur {ref} "
+                f"Conflit véhicule : {bus.brand or ''} {bus.model or ''} ({bus.bus_number}) est {overlap_type} avec la mission {ref} "
                 f"({t.departure_time.strftime('%d/%m/%Y %H:%M')} → {t.arrival_time.strftime('%d/%m/%Y %H:%M')})."
             ).strip()
     return True, None
 
 
-def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None):
-    """Independent driver availability check: off-duty status, license expiry, same-day & overlapping assignments."""
+def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None, buffer_minutes=60):
+    """Operational driver availability check: off-duty status, license expiry, overlap + turnaround buffer."""
     if not driver_id:
         return True, None, None
     drv = Driver.query.filter_by(id=int(driver_id), is_deleted=False).first()
@@ -340,13 +342,14 @@ def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None)
         warning = f"Attention : le permis de {drv.name} ({drv.license_number}) expire le {drv.license_expiration.strftime('%d/%m/%Y')}."
 
     closed_statuses = ['cancelled', 'rejected', 'interrupted', 'no_show', 'completed', 'closed', 'returned', 'archived']
-    day_start = datetime.combine(start_dt.date(), datetime.min.time())
-    day_end = datetime.combine(end_dt.date(), datetime.max.time())
+    buf = timedelta(minutes=max(0, int(buffer_minutes or 0)))
+    win_start = start_dt - buf
+    win_end = end_dt + buf
     active_trips = Trip.query.filter(
         Trip.is_deleted == False,
         Trip.status.notin_(closed_statuses),
-        Trip.departure_time <= day_end,
-        Trip.arrival_time >= day_start,
+        Trip.departure_time < win_end,
+        Trip.arrival_time > win_start,
     ).all()
 
     for t in active_trips:
@@ -354,11 +357,41 @@ def check_driver_availability(driver_id, start_dt, end_dt, exclude_trip_id=None)
             continue
         if drv.id in _all_mission_driver_ids(t):
             ref = t.mission_ref or f"#{t.id}"
+            overlap_type = "déjà assigné sur ce créneau" if (t.departure_time < end_dt and t.arrival_time > start_dt) else f"en délai de battement ({buffer_minutes} min)"
             return False, (
-                f"Conflit chauffeur : {drv.name} est déjà assigné le même jour sur la mission {ref} "
+                f"Conflit chauffeur : {drv.name} est {overlap_type} sur la mission {ref} "
                 f"({t.departure_time.strftime('%d/%m/%Y %H:%M')} → {t.arrival_time.strftime('%d/%m/%Y %H:%M')})."
             ), warning
     return True, None, warning
+
+
+def suggest_available_alternatives(start_dt, end_dt, exclude_bus_id=None, exclude_driver_id=None, exclude_trip_id=None, limit=5):
+    """Return available alternative vehicles and drivers for a conflicting time window."""
+    alt_vehicles = []
+    for b in Bus.query.filter(Bus.is_deleted == False, Bus.status == 'active').order_by(Bus.brand, Bus.model).all():  # noqa: E712
+        if exclude_bus_id and b.id == int(exclude_bus_id):
+            continue
+        ok, _ = check_vehicle_availability(b.id, start_dt, end_dt, exclude_trip_id=exclude_trip_id)
+        if ok:
+            alt_vehicles.append({
+                'id': b.id,
+                'label': f"{b.brand or ''} {b.model or ''} ({b.bus_number})".strip(),
+                'seats': b.capacity,
+            })
+            if len(alt_vehicles) >= limit:
+                break
+
+    alt_drivers = []
+    for d in Driver.query.filter(Driver.is_deleted == False).order_by(Driver.name).all():  # noqa: E712
+        if exclude_driver_id and d.id == int(exclude_driver_id):
+            continue
+        ok, _, _ = check_driver_availability(d.id, start_dt, end_dt, exclude_trip_id=exclude_trip_id)
+        if ok:
+            alt_drivers.append({'id': d.id, 'name': d.name})
+            if len(alt_drivers) >= limit:
+                break
+
+    return alt_vehicles, alt_drivers
 
 
 def _trip_linked_booking(trip):

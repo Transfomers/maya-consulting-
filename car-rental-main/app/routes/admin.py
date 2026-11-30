@@ -4671,7 +4671,7 @@ def conflict_check():
         db.session.rollback()
         return jsonify({'conflict': False})
 
-    from app.routes.missions import check_vehicle_availability, check_driver_availability
+    from app.routes.missions import check_vehicle_availability, check_driver_availability, suggest_available_alternatives
     messages = []
     vehicle_conflict = None
     driver_conflict = None
@@ -4689,10 +4689,16 @@ def conflict_check():
             messages.append(drv_err)
 
     if messages:
+        alt_vehicles, alt_drivers = suggest_available_alternatives(
+            departure_dt, arrival_dt,
+            exclude_bus_id=bus_id, exclude_driver_id=driver_id, exclude_trip_id=exclude_trip_id
+        )
         return jsonify({
             'conflict': True,
             'vehicle_conflict': vehicle_conflict,
             'driver_conflict': driver_conflict,
+            'suggested_vehicles': alt_vehicles,
+            'suggested_drivers': alt_drivers,
             'message': ' • '.join(messages)
         })
 
@@ -7759,8 +7765,14 @@ def mark_trip_returned(trip_id):
         return redirect(url_for('admin.dashboard'))
 
     trip.status = 'completed'
-    if trip.bus and trip.bus.status != 'maintenance':
-        trip.bus.status = 'available'
+    trip.actual_arrival = datetime.now()
+    cond_state = (request.form.get('condition_state') or '').strip().lower()
+    needs_maint = (request.form.get('needs_maintenance') == '1') or (cond_state in ('damaged', 'maintenance', 'endommagé'))
+    if trip.bus:
+        if needs_maint:
+            trip.bus.status = 'maintenance'
+        elif trip.bus.status != 'maintenance':
+            trip.bus.status = 'active'
 
     car_label = f"{trip.bus.brand or ''} {trip.bus.model or ''} ({trip.bus.bus_number})".strip() if trip.bus else f"Mission #{trip.id}"
     client_label = _trip_client_label(trip) or 'Client'

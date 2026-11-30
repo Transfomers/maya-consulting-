@@ -41,7 +41,11 @@ def ensure_rental_schema(bind):
                 model.__table__.create(conn)
         if 'rental_request' in tables:      # table créée avant l'ajout des informations de retour
             have = {c['name'] for c in sa_inspect(conn).get_columns('rental_request')}
-            for name, ddl in (('return_address', 'VARCHAR(200)'), ('return_notes', 'VARCHAR(300)')):
+            for name, ddl in (
+                ('return_address', 'VARCHAR(200)'),
+                ('return_notes', 'VARCHAR(300)'),
+                ('return_mode', "VARCHAR(40) DEFAULT 'driver_to_base'"),
+            ):
                 if name not in have:
                     conn.execute(text(f'ALTER TABLE rental_request ADD COLUMN {name} {ddl}'))
         if conn.execute(text('SELECT COUNT(*) FROM loc_city')).scalar():
