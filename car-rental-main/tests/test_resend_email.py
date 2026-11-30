@@ -56,7 +56,7 @@ class ResendIntegrationTestCase(unittest.TestCase):
         self.assertIn("482910", fr_call["html"])
         self.assertIn("Vérifiez", fr_call["subject"])
         self.assertIn("739104", en_call["html"])
-        self.assertIn("Password reset", en_call["subject"])
+        self.assertIn("Reset your password", en_call["subject"])
 
         logs = EmailLog.query.all()
         self.assertEqual(len(logs), 2)

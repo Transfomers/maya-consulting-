@@ -116,13 +116,15 @@ class AuthResendModuleTestCase(unittest.TestCase):
     def test_superadmin_invitation_create_and_revoke(self, mock_resend):
         mock_resend.Emails.send.return_value = {"id": "re_inv_555"}
         self._login_as(self.sa)
+        from app.services.permissions import staff_roles
+        assignable = [r for r in staff_roles() if r != "super_admin"][0]
         res = self.client.post(
             "/superadmin/settings/auth-emails/invitations/create",
             data={
                 "csrf_token": "test-csrf-token",
                 "real_name": "Invited Ops",
                 "email": "ops@3mservice.shop",
-                "role": "admin",
+                "role": assignable,
                 "modules": ["missions", "fleet"],
             },
             follow_redirects=False,

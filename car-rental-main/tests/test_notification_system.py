@@ -118,15 +118,17 @@ class AutomatedNotificationSystemTestCase(unittest.TestCase):
         self.assertEqual(mock_resend.Emails.send.call_count, 1)
 
     def test_superadmin_email_notifications_rbac_and_scheduler(self):
-        with self.client.session_transaction() as sess:
+        staff_client = self.app.test_client()
+        with staff_client.session_transaction() as sess:
             sess["_user_id"] = str(self.staff.id)
             sess["_fresh"] = True
-        self.assertEqual(self.client.get("/superadmin/communication/email-notifications").status_code, 403)
+        self.assertEqual(staff_client.get("/superadmin/communication/email-notifications").status_code, 403)
 
-        with self.client.session_transaction() as sess:
+        sa_client = self.app.test_client()
+        with sa_client.session_transaction() as sess:
             sess["_user_id"] = str(self.sa.id)
             sess["_fresh"] = True
-        self.assertEqual(self.client.get("/superadmin/communication/email-notifications").status_code, 200)
+        self.assertEqual(sa_client.get("/superadmin/communication/email-notifications").status_code, 200)
 
         summary = run_scheduled_reminders()
         self.assertIn("ran_at_wat", summary)
