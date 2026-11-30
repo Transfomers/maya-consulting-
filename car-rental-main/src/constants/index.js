@@ -1,7 +1,7 @@
 // 3M SERVICES - Application Global Constants
 export const COMPANY_INFO = {
   name: "3M SERVICES",
-  legalName: "3M SERVICES SARL",
+  legalName: "3M SERVICES",
   tagline: "Location de Véhicules de Prestige & Appartements Meublés VIP",
   city: "Yaoundé",
   country: "Cameroun",

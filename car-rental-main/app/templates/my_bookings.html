@@ -1393,7 +1393,7 @@ function openTicketModal(code, passenger, route, date, seat, price) {
         shareBtn.onclick = () => {
             const shareData = {
                 title: 'Ma Réservation VIP 3M SERVICES',
-                text: `Contrat VIP ${code} pour la mission ${route} le ${date}. Véhicule VIP avec chauffeur. 3M SERVICES SARL.`,
+                text: `Contrat VIP ${code} pour la mission ${route} le ${date}. Véhicule VIP avec chauffeur. 3M SERVICES.`,
                 url: window.location.origin + '/my-bookings'
             };
             if(navigator.share) {

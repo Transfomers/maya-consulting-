@@ -1,10 +1,11 @@
 """
-Unified 3M SERVICES SARL PDF Branding Helper
+Unified 3M SERVICES PDF Branding Helper
 Matches the official clean red-accented invoice/document design:
 - Top-left red italic serif title
 - Top-right 3M SERVICES logo (logorv.png)
 - Crisp crimson-bordered tables on pure white background
-- Full-bleed solid 3M red footer bar (#E20713) with white italic contact info
+- Official Bank (Afriland First Bank) + Orange Money (#150*47#, code 860978) payment block
+- Full-bleed solid 3M red footer bar (#E20713) with official RC, NIU, phones & Siège Social
 """
 import os
 from datetime import datetime
@@ -18,12 +19,25 @@ BRAND_TEXT = colors.HexColor('#6E2323')
 BRAND_BORDER = colors.HexColor('#B43A3A')
 BRAND_MUTED = colors.HexColor('#7A4B4B')
 
-FOOTER_HEIGHT = 50
-COMPANY_NAME = "3M SERVICES SARL"
-COMPANY_ADDRESS = "Tsinga Face FECAFOOT, Yaoundé"
-COMPANY_PHONE = "+237 698 66 87 61"
+FOOTER_HEIGHT = 54
+COMPANY_NAME = "3M SERVICES"
+COMPANY_ADDRESS = "Yaoundé – Nouvelle Route Omnisports"
+COMPANY_RC = "RC/YDE/2024/A/300"
+COMPANY_NIU = "P089617317243K"
+COMPANY_PHONE = "653 76 17 28 / 691 78 64 47"
 COMPANY_EMAIL = "contact@3mservice.shop"
 COMPANY_WEB = "www.3mservice.shop"
+
+BANK_NAME = "AFRILAND FIRST BANK"
+BANK_IBAN = "CM21 10005 00001 09297431001 58"
+BANK_SWIFT = "CCEICMCX"
+
+ORANGE_MONEY_USSD = "#150*47#"
+ORANGE_MONEY_CODE = "860978"
+PAYMENT_NB = (
+    "N.B. : Merci de confirmer votre paiement. Votre facture officielle peut être envoyée "
+    "directement via le Chat 3M ou par WhatsApp (+237 691 78 64 47)."
+)
 
 
 def get_logo_path():
@@ -40,17 +54,62 @@ def get_logo_path():
 
 
 def draw_red_footer(c, page_w):
-    """Draw the signature full-bleed solid red bottom bar with white italic contact info."""
+    """Draw the signature full-bleed solid red bottom bar with official RC, NIU, phones & address."""
     c.saveState()
     c.setFillColor(BRAND_RED)
     c.rect(0, 0, page_w, FOOTER_HEIGHT, fill=1, stroke=0)
     c.setFillColor(colors.white)
-    c.setFont('Times-Italic', 10.5)
-    y_text = FOOTER_HEIGHT * 0.42
-    c.drawString(42, y_text, COMPANY_PHONE)
-    c.drawCentredString(page_w / 2.0, y_text, COMPANY_EMAIL)
-    c.drawRightString(page_w - 42, y_text, COMPANY_WEB)
+    c.setFont('Helvetica-Bold', 8.3)
+    c.drawCentredString(
+        page_w / 2.0,
+        FOOTER_HEIGHT * 0.60,
+        f"RC N° : {COMPANY_RC}  •  Tél. : {COMPANY_PHONE}  •  NIU : {COMPANY_NIU}",
+    )
+    c.setFont('Times-Italic', 9.2)
+    c.drawCentredString(
+        page_w / 2.0,
+        FOOTER_HEIGHT * 0.24,
+        f"Siège Social : {COMPANY_ADDRESS}  •  {COMPANY_EMAIL}  •  {COMPANY_WEB}",
+    )
     c.restoreState()
+
+
+def draw_payment_block(c, page_w, y_top, margin_x=46):
+    """Draw official Afriland First Bank + Orange Money (#150*47# / code 860978) + N.B. block."""
+    box_h = 62
+    box_w = page_w - 2 * margin_x
+    mid_x = margin_x + box_w * 0.52
+    c.saveState()
+    c.setStrokeColor(BRAND_BORDER)
+    c.setLineWidth(0.85)
+    c.rect(margin_x, y_top - box_h, box_w, box_h, fill=0, stroke=1)
+    c.line(mid_x, y_top, mid_x, y_top - box_h)
+
+    # Left: Bank details (Afriland First Bank)
+    c.setFillColor(BRAND_CRIMSON)
+    c.setFont('Helvetica-Bold', 8.5)
+    c.drawString(margin_x + 8, y_top - 15, f"BANQUE : {BANK_NAME}")
+    c.setFillColor(BRAND_TEXT)
+    c.setFont('Helvetica-Bold', 8.0)
+    c.drawString(margin_x + 8, y_top - 30, f"IBAN : {BANK_IBAN}")
+    c.drawString(margin_x + 8, y_top - 45, f"SWIFT : {BANK_SWIFT}")
+
+    # Right: Orange Money (#150*47# + code 860978)
+    c.setFillColor(BRAND_CRIMSON)
+    c.setFont('Helvetica-Bold', 8.5)
+    c.drawString(mid_x + 8, y_top - 15, f"ORANGE MONEY : {ORANGE_MONEY_USSD}")
+    c.setFillColor(BRAND_TEXT)
+    c.setFont('Helvetica-Bold', 8.2)
+    c.drawString(mid_x + 8, y_top - 30, f"CODE MARCHAND : {ORANGE_MONEY_CODE}")
+    c.setFont('Helvetica', 7.5)
+    c.drawString(mid_x + 8, y_top - 45, "Facture envoyée via Chat 3M ou WhatsApp")
+
+    # Bottom N.B. confirmation note
+    c.setFillColor(BRAND_CRIMSON)
+    c.setFont('Helvetica-Oblique', 7.6)
+    c.drawCentredString(page_w / 2.0, y_top - box_h - 13, PAYMENT_NB)
+    c.restoreState()
+    return y_top - box_h - 22
 
 
 def draw_branded_header(c, page_w, page_h, title="Facture", date_str=None, doc_ref=None):

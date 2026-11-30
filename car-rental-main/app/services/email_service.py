@@ -173,7 +173,7 @@ def _base_html(title: str, body: str) -> str:
 
 def send_welcome_email(user):
     """Sent immediately after registration."""
-    subject = "Bienvenue chez 3M SERVICES VIP SARL 🎉"
+    subject = "Bienvenue chez 3M SERVICES VIP 🎉"
     body = f"""
     <p>Bonjour <strong>{user.username}</strong>,</p>
     <p>Votre compte VIP a été créé avec succès. Vous pouvez dès maintenant :</p>

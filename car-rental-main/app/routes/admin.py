@@ -52,7 +52,7 @@ def draw_pdf_header(p, title_text):
         p, page_w, page_h,
         title=clean_title,
         date_str=datetime.utcnow().strftime('%d/%m/%y'),
-        doc_ref="3M SERVICES SARL — Document Officiel",
+        doc_ref="3M SERVICES — Document Officiel",
     )
     p.setStrokeColor(BRAND_BORDER)
     p.setLineWidth(0.75)

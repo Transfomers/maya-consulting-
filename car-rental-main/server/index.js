@@ -2345,7 +2345,8 @@ app.post("/api/contacts", (req, res) => {
   const formattedText =
     `📩 Demande via le formulaire de contact\n` +
     `• Nom : ${name}\n` +
-    `• Contact : ${rawContact}\n` +
+    (phone ? `• Téléphone / WhatsApp : ${phone}\n` : "") +
+    (email ? `• Email : ${email}\n` : "") +
     `• Demande : ${message}`;
 
   const chatMsg = {
@@ -2357,7 +2358,7 @@ app.post("/api/contacts", (req, res) => {
     timestamp: now
   };
 
-  let chatIndex = findChatIndex(db, rawClientId, { guestId: req.body.guestId }).index;
+  let chatIndex = findChatIndex(db, rawClientId, { guestId: req.body.guestId, email, phone }).index;
   let thread;
   if (chatIndex === -1) {
     thread = {
@@ -2366,6 +2367,7 @@ app.post("/api/contacts", (req, res) => {
       clientName: name,
       clientPhone: phone,
       clientEmail: email,
+      clientCity: "Yaoundé",
       unreadAdmin: 1,
       unreadClient: 0,
       createdAt: now,
@@ -2381,12 +2383,50 @@ app.post("/api/contacts", (req, res) => {
     thread.clientName = name || thread.clientName;
     if (phone) thread.clientPhone = phone;
     if (email) thread.clientEmail = email;
+    if (!thread.clientCity) thread.clientCity = "Yaoundé";
     thread.lastMessage = formattedText;
     thread.lastMessageAt = now;
     thread.unreadAdmin = (thread.unreadAdmin || 0) + 1;
     // Move active thread to top of Concierge list
     db.chats.splice(chatIndex, 1);
     db.chats.unshift(thread);
+  }
+
+  // Upsert / complete customer profile in db.customers so phone & email appear on chat profile
+  db.customers = db.customers || [];
+  const emailLow = email.toLowerCase();
+  const phoneDigits = phone.replace(/\D/g, "");
+  const phoneTail = phoneDigits.length >= 8 ? phoneDigits.slice(-8) : "";
+  const custIdx = db.customers.findIndex((c) => {
+    const cId = normalizeChatId(c.accountNumber || c.id || "");
+    const cEmail = String(c.email || "").trim().toLowerCase();
+    const cDigits = String(c.phone || "").replace(/\D/g, "");
+    const cTail = cDigits.length >= 8 ? cDigits.slice(-8) : "";
+    return (
+      (cleanId && cId === cleanId) ||
+      (emailLow && cEmail && cEmail === emailLow) ||
+      (phoneTail && cTail && cTail === phoneTail)
+    );
+  });
+  if (custIdx >= 0) {
+    const cur = db.customers[custIdx];
+    if (name && (!cur.name || cur.name.startsWith("Client"))) cur.name = name;
+    if (phone) cur.phone = phone;
+    if (email) cur.email = email;
+    cur.updatedAt = now;
+  } else {
+    db.customers.unshift({
+      id: `CUST-${Date.now().toString().slice(-6)}`,
+      accountNumber: thread.clientId || cleanId,
+      name,
+      username: name,
+      phone,
+      email,
+      city: "Yaoundé",
+      status: "Actif VIP",
+      createdAt: now,
+      updatedAt: now
+    });
   }
 
   if (!writeDb(db)) {

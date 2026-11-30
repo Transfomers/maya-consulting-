@@ -5526,7 +5526,7 @@ function AdminDashboard() {
                 {/* Header */}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #D62828", paddingBottom: "1.5rem", marginBottom: "1.5rem" }}>
                   <div>
-                    <h2 style={{ margin: 0, color: "#D62828", fontSize: "2.4rem", fontWeight: 900 }}>3M SERVICES SARL</h2>
+                    <h2 style={{ margin: 0, color: "#D62828", fontSize: "2.4rem", fontWeight: 900 }}>3M SERVICES</h2>
                     <p style={{ margin: "0.4rem 0", fontSize: "1.25rem", color: "#4B5563" }}>
                       Location de Véhicules VIP • Conciergerie Privée • Yaoundé, Cameroun
                       <br />

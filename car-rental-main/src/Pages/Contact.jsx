@@ -12,7 +12,8 @@ function Contact() {
 
   const [formData, setFormData] = useState({
     name: currentClient?.name || "",
-    contact: currentClient?.phone || currentClient?.email || "",
+    phone: currentClient?.phone || "",
+    email: currentClient?.email || "",
     message: ""
   });
   const [isSending, setIsSending] = useState(false);
@@ -21,13 +22,11 @@ function Contact() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmedName = formData.name.trim();
-    const trimmedContact = formData.contact.trim();
+    const phone = formData.phone.trim();
+    const email = formData.email.trim();
+    const trimmedContact = [phone, email].filter(Boolean).join(" / ");
     const trimmedMessage = formData.message.trim();
-    if (!trimmedName || !trimmedContact || !trimmedMessage || isSending) return;
-
-    const isEmail = trimmedContact.includes("@");
-    const phone = !isEmail ? trimmedContact : currentClient?.phone || "";
-    const email = isEmail ? trimmedContact : currentClient?.email || "";
+    if (!trimmedName || (!phone && !email) || !trimmedMessage || isSending) return;
 
     let guestId = localStorage.getItem("3m_guest_chat_id");
     if (!guestId) {
@@ -161,7 +160,7 @@ function Contact() {
                 <i className="fa-solid fa-envelope"></i>&nbsp; contact@3mservice.shop
               </a>
               <a href="https://maps.google.com" target="_blank" rel="noreferrer">
-                <i className="fa-solid fa-location-dot"></i>&nbsp; {isFr ? "Yaoundé, Cameroun (Omnisports & Tsinga Face FECAFOOT)" : "Yaoundé, Cameroon (Omnisports & Tsinga opposite FECAFOOT)"}
+                <i className="fa-solid fa-location-dot"></i>&nbsp; {isFr ? "Siège Social : Yaoundé – Nouvelle Route Omnisports" : "Headquarters: Yaoundé – Nouvelle Route Omnisports"}
               </a>
             </div>
             <div className="contact-div__form">
@@ -178,14 +177,25 @@ function Contact() {
                 />
 
                 <label>
-                  {isFr ? "Téléphone WhatsApp ou Email" : "WhatsApp Phone or Email"} <b>*</b>
+                  {isFr ? "Téléphone / WhatsApp" : "Phone / WhatsApp"} <b>*</b>
                 </label>
                 <input
-                  type="text"
+                  type="tel"
                   required
-                  placeholder={isFr ? "+237 6XX XX XX XX ou email" : "+237 6XX XX XX XX or email"}
-                  value={formData.contact}
-                  onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
+                  placeholder="+237 6XX XX XX XX"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                />
+
+                <label>
+                  {isFr ? "Adresse Email" : "Email Address"} <b>*</b>
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder={isFr ? "votre@email.com" : "your@email.com"}
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 />
 
                 <label>

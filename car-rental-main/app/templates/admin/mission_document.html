@@ -77,7 +77,7 @@
                 <div class="doc-meta-mono">
                     <div>{{ now.strftime('%d/%m/%y') }}</div>
                     <div>Réf n°{{ trip.mission_ref or ('3M-MIS-' ~ trip.id) }}</div>
-                    <div class="mt-2" style="font-family: Georgia, serif; font-style: italic; font-size: 1rem; color: #9B1B1B; font-weight: 700;">3M SERVICES SARL</div>
+                    <div class="mt-2" style="font-family: Georgia, serif; font-style: italic; font-size: 1rem; color: #9B1B1B; font-weight: 700;">3M SERVICES</div>
                     <div>Tsinga Face FECAFOOT, Yaoundé — Cameroun</div>
                 </div>
             </div>
@@ -187,7 +187,7 @@
         <div class="doc-box mb-4 small">
             <h6>Conditions Générales & Engagements de Service 3M SERVICES</h6>
             <ol class="mb-0 ps-3">
-                <li class="mb-1"><strong>Objet :</strong> 3M SERVICES SARL s'engage à mettre à disposition du Client le(s) véhicule(s) VIP désigné(s) avec chauffeur(s) qualifié(s) pour la durée et l'itinéraire convenus.</li>
+                <li class="mb-1"><strong>Objet :</strong> 3M SERVICES s'engage à mettre à disposition du Client le(s) véhicule(s) VIP désigné(s) avec chauffeur(s) qualifié(s) pour la durée et l'itinéraire convenus.</li>
                 <li class="mb-1"><strong>Tarification Figée :</strong> Le montant total convenu s'élève à <strong>{{ "{:,.0f}".format(trip.price or 0).replace(',', ' ') }} FCFA</strong>. Toute prolongation, heure d'attente additionnelle ou déviation hors forfait fera l'objet d'une facturation complémentaire selon les barèmes en vigueur.</li>
                 <li class="mb-1"><strong>Assurance & Sécurité :</strong> Les véhicules sont couverts par une assurance tous risques en cours de validité et inspectés avant chaque sortie.</li>
                 <li class="mb-1"><strong>Annulation :</strong> Toute annulation doit être notifiée avec motif écrit. Les conditions d'acompte et remboursement s'appliquent selon le forfait choisi.</li>
@@ -275,12 +275,26 @@
             <div class="col-4"><div class="sig-box"><strong>Client VIP</strong><span>Bon pour accord</span></div></div>
         </div>
 
-        <div class="text-center mt-4 pt-3" style="font-size: .78rem; color: #9B1B1B; font-weight: 700; border-top: 1px solid #B43A3A;">
-            PAIEMENT À L'ORDRE DE 3M SERVICES SARL • YAOUNDÉ, CAMEROUN
+        <!-- Official Bank & Orange Money Payment Block -->
+        <div class="row g-2 mt-4 mb-2" style="border: 1px solid #B43A3A; border-radius: 4px; padding: 10px 12px; font-size: .78rem;">
+            <div class="col-md-6" style="border-right: 1px solid #E2B8B8;">
+                <div style="font-weight: 800; color: #9B1B1B;">BANQUE : AFRILAND FIRST BANK</div>
+                <div style="font-weight: 600; color: #333;">IBAN : CM21 10005 00001 09297431001 58</div>
+                <div style="font-weight: 600; color: #333;">SWIFT : CCEICMCX</div>
+            </div>
+            <div class="col-md-6">
+                <div style="font-weight: 800; color: #9B1B1B;">ORANGE MONEY : #150*47#</div>
+                <div style="font-weight: 700; color: #333;">CODE MARCHAND : 860978</div>
+                <div style="color: #6E2323; font-size: .74rem;">N.B. : Merci de confirmer votre paiement. La facture peut être envoyée via le Chat 3M ou WhatsApp (+237 691 78 64 47).</div>
+            </div>
+        </div>
+
+        <div class="text-center mt-2 pt-2" style="font-size: .76rem; color: #9B1B1B; font-weight: 700; border-top: 1px solid #B43A3A;">
+            PAIEMENT À L'ORDRE DE 3M SERVICES • RC N° : RC/YDE/2024/A/300 • NIU : P089617317243K • SIÈGE SOCIAL : YAOUNDÉ – NOUVELLE ROUTE OMNISPORTS
         </div>
       </div>
       <div class="doc-red-footer">
-          <span>+237 698 66 87 61</span>
+          <span>Tél. : 653 76 17 28 / 691 78 64 47</span>
           <span>contact@3mservice.shop</span>
           <span>www.3mservice.shop</span>
       </div>

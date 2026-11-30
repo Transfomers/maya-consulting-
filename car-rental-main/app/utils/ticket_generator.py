@@ -117,7 +117,7 @@ def generate_pdf_ticket(booking):
         "<b>Conditions de location &amp; conciergerie VIP :</b><br/>"
         "1. Présentation d'une pièce d'identité valide ou passeport requise lors de la remise des clés.<br/>"
         "2. Assurance tous risques et assistance routière 24h/24 incluses.<br/>"
-        "3. Le QR Code certifie l'authenticité du contrat officiel 3M SERVICES SARL."
+        "3. Le QR Code certifie l'authenticité du contrat officiel 3M SERVICES."
     )
     elements.append(Paragraph(terms_text, normal_style))
 

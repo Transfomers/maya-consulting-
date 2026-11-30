@@ -678,8 +678,8 @@ def _build_invoice_pdf(inv):
     from reportlab.pdfgen import canvas
     from app.utils.pdf_branding import (
         BRAND_RED, BRAND_CRIMSON, BRAND_TEXT, BRAND_BORDER,
-        COMPANY_NAME, COMPANY_ADDRESS, FOOTER_HEIGHT,
-        draw_branded_header, draw_red_footer,
+        COMPANY_NAME, COMPANY_ADDRESS, COMPANY_RC, COMPANY_NIU, FOOTER_HEIGHT,
+        draw_branded_header, draw_red_footer, draw_payment_block,
     )
 
     buf = io.BytesIO()
@@ -704,9 +704,9 @@ def _build_invoice_pdf(inv):
     c.drawString(w * 0.58, y_party, "À l'attention de")
 
     c.setFillColor(BRAND_TEXT)
-    c.setFont('Courier', 8.8)
+    c.setFont('Courier', 8.6)
     c.drawString(margin_x, y_party - 16, COMPANY_ADDRESS)
-    c.drawString(margin_x, y_party - 29, "Yaoundé — Cameroun")
+    c.drawString(margin_x, y_party - 29, f"RC : {COMPANY_RC} • NIU : {COMPANY_NIU}")
     if inv.project_label:
         c.drawString(margin_x, y_party - 43, f"Objet : {inv.project_label[:38]}")
 
@@ -833,18 +833,17 @@ def _build_invoice_pdf(inv):
         c.drawRightString(col_x[3] + 2, y, 'Reste à payer :')
         c.drawRightString(col_x[4] - 8, y, _format_money(inv.balance, inv.currency))
 
-    # Centered Payment Instructions (exact reference style)
-    y -= 34
-    if y > FOOTER_HEIGHT + 30:
-        c.setFillColor(BRAND_CRIMSON)
-        c.setFont('Courier-Bold', 8.8)
-        pay_label = PAYMENT_METHODS.get(inv.payment_method, inv.payment_method or 'Virement / Mobile Money').upper()
-        c.drawCentredString(w / 2.0, y, f"PAIEMENT À L'ORDRE DE {COMPANY_NAME}")
-        c.drawCentredString(w / 2.0, y - 14, f"MODE : {pay_label}  •  RÉF : {inv.reference}")
-        if inv.notes and y - 34 > FOOTER_HEIGHT + 12:
-            c.setFillColor(BRAND_TEXT)
-            c.setFont('Courier', 8)
-            c.drawCentredString(w / 2.0, y - 30, (inv.notes or '')[:95])
+    # Centered Payment Instructions + Official Bank & Orange Money Block
+    y -= 28
+    if y < FOOTER_HEIGHT + 115:
+        c.showPage()
+        draw_red_footer(c, w)
+        y = h - 70
+    c.setFillColor(BRAND_CRIMSON)
+    c.setFont('Courier-Bold', 8.8)
+    pay_label = PAYMENT_METHODS.get(inv.payment_method, inv.payment_method or 'Virement / Orange Money').upper()
+    c.drawCentredString(w / 2.0, y, f"PAIEMENT À L'ORDRE DE {COMPANY_NAME}  •  MODE : {pay_label}  •  RÉF : {inv.reference}")
+    draw_payment_block(c, w, y - 10, margin_x=margin_x)
 
     c.save()
     buf.seek(0)
