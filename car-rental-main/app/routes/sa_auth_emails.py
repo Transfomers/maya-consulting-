@@ -362,7 +362,7 @@ def auth_emails_invite_create():
         role=role,
         account_status="invited",
         is_verified=True,
-        allowed_modules=json.dumps(selected_modules) if selected_modules else None,
+        admin_modules=json.dumps(selected_modules) if selected_modules else None,
         created_by_id=current_user.id,
     )
     user.set_password(secrets.token_urlsafe(24))
