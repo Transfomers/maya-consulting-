@@ -75,20 +75,12 @@ def verify_setup_token(user, token):
 
 def _send_setup_email(user, link, kind='invitation'):
     """Renvoie True seulement si l'envoi a réellement réussi (jamais de faux « envoyé »)."""
-    if not current_app.config.get('MAIL_PASSWORD') and not current_app.config.get('MAIL_SERVER'):
-        return False
     try:
-        from html import escape
-        from app.services.email_service import send_email
-        name = escape(user.real_name or user.username)
-        subject = ('Votre accès administrateur 3M SERVICES' if kind == 'invitation'
-                   else 'Réinitialisation de votre accès 3M SERVICES')
-        html = (f"<p>Bonjour {name},</p><p>"
-                + ("Un compte administrateur 3M SERVICES vient d'être créé pour vous."
-                   if kind == 'invitation' else "Votre accès administrateur a été réinitialisé.")
-                + f"</p><p><a href='{escape(link)}'>Choisir mon mot de passe</a> (lien valable 72 h, à usage unique).</p>"
-                  "<p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>")
-        return bool(send_email(user.email, subject, html, f"Choisir mon mot de passe : {link}"))
+        from app.services.email_service import is_email_configured, send_admin_invitation_email
+        if not is_email_configured():
+            current_app.logger.warning('[admin] Aucun fournisseur e-mail configuré (RESEND_API_KEY absent)')
+            return False
+        return bool(send_admin_invitation_email(user, link, kind=kind))
     except Exception:
         current_app.logger.exception('[admin] e-mail d’invitation non envoyé')
         return False

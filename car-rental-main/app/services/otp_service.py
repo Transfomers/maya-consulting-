@@ -1,52 +1,75 @@
 import secrets
 import logging
 from datetime import datetime, timedelta
-from flask import render_template
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 from app.models import EmailOTP, User
-from app.services.email_service import send_email
+from app.services.email_service import send_verification_email
 
 logger = logging.getLogger(__name__)
 
-PURPOSE_LABELS = {
-    'email_verification': 'vérification de votre e-mail',
-    'password_reset': 'réinitialisation de votre mot de passe',
-    'login': 'connexion à votre compte'
-}
+OTP_EXPIRY_MINUTES = 10
+OTP_COOLDOWN_SECONDS = 60
+OTP_WINDOW_MINUTES = 15
+OTP_MAX_PER_WINDOW = 3
 
-PURPOSE_SUBJECTS = {
-    'email_verification': 'Vérifiez votre adresse e-mail - 3M SERVICES',
-    'password_reset': 'Réinitialisez votre mot de passe - 3M SERVICES',
-    'login': 'Code de sécurité pour connexion - 3M SERVICES'
-}
 
 class OTPRateLimitError(Exception):
     pass
 
+
 class OTPMaxAttemptsError(Exception):
     pass
+
 
 def generate_otp() -> str:
     """Generate a secure 6-digit numeric OTP."""
     return "".join(secrets.choice("0123456789") for _ in range(6))
 
-def send_otp_email(user: User, purpose: str) -> bool:
+
+def send_otp_email(user: User, purpose: str, lang: str = None) -> bool:
     """
-    Generate a secure 6-digit OTP, store it securely hashed, 
-    and send the email to the user. Enforces rate limits of 3 requests per 15 minutes.
+    Generate a secure 6-digit OTP, store it securely hashed,
+    and send the bilingual email via the centralized Resend email service.
+    Enforces a 60-second resend cooldown and max 3 requests per 15 minutes.
     """
-    # 1. Rate limiting check (max 3 resends/requests per 15 minutes)
-    fifteen_minutes_ago = datetime.utcnow() - timedelta(minutes=15)
+    now = datetime.utcnow()
+    is_en = (lang or getattr(user, 'language', None) or 'fr').strip().lower().startswith('en')
+
+    # 1a. Cooldown check (60 seconds between consecutive OTP sends)
+    latest_otp = (
+        EmailOTP.query.filter_by(user_id=user.id, purpose=purpose)
+        .order_by(EmailOTP.created_at.desc())
+        .first()
+    )
+    if latest_otp and latest_otp.created_at:
+        elapsed = (now - latest_otp.created_at).total_seconds()
+        if elapsed < OTP_COOLDOWN_SECONDS:
+            wait_sec = max(1, int(OTP_COOLDOWN_SECONDS - elapsed))
+            logger.warning("[OTP] Cooldown active for user=%s purpose=%s wait=%ss", user.id, purpose, wait_sec)
+            msg = (
+                f"Please wait {wait_sec} seconds before requesting a new code."
+                if is_en
+                else f"Veuillez patienter {wait_sec} secondes avant de demander un nouveau code."
+            )
+            raise OTPRateLimitError(msg)
+
+    # 1b. Rolling window rate limit (max 3 requests per 15 minutes)
+    window_start = now - timedelta(minutes=OTP_WINDOW_MINUTES)
     recent_otps_count = EmailOTP.query.filter(
         EmailOTP.user_id == user.id,
         EmailOTP.purpose == purpose,
-        EmailOTP.created_at >= fifteen_minutes_ago
+        EmailOTP.created_at >= window_start
     ).count()
 
-    if recent_otps_count >= 3:
-        logger.warning(f"[OTP] Rate limit exceeded for user {user.id} ({purpose})")
-        raise OTPRateLimitError("Limite de demandes OTP atteinte. Veuillez réessayer dans 15 minutes.")
+    if recent_otps_count >= OTP_MAX_PER_WINDOW:
+        logger.warning("[OTP] Rate limit exceeded for user=%s (%s)", user.id, purpose)
+        msg = (
+            "OTP request limit reached. Please try again in 15 minutes."
+            if is_en
+            else "Limite de demandes OTP atteinte. Veuillez réessayer dans 15 minutes."
+        )
+        raise OTPRateLimitError(msg)
 
     # 2. Invalidate any existing active OTP for this user and purpose
     invalidate_otp(user, purpose)
@@ -54,9 +77,9 @@ def send_otp_email(user: User, purpose: str) -> bool:
     # 3. Generate OTP and hash it
     otp_code = generate_otp()
     otp_hash = generate_password_hash(otp_code, method='pbkdf2:sha256')
-    
+
     # 4. Save to database
-    expires_at = datetime.utcnow() + timedelta(minutes=10)
+    expires_at = now + timedelta(minutes=OTP_EXPIRY_MINUTES)
     otp_record = EmailOTP(
         user_id=user.id,
         purpose=purpose,
@@ -66,46 +89,32 @@ def send_otp_email(user: User, purpose: str) -> bool:
     )
     db.session.add(otp_record)
     db.session.commit()
-    
-    logger.info(f"[OTP] Generated OTP for user_id={user.id}, purpose={purpose}, expires_at={expires_at}")
 
-    # 5. Render templates
-    purpose_label = PURPOSE_LABELS.get(purpose, purpose)
-    subject = PURPOSE_SUBJECTS.get(purpose, 'Code de vérification - 3M SERVICES')
-    
+    logger.info("[OTP] Generated OTP for user_id=%s, purpose=%s, expires_at=%s", user.id, purpose, expires_at)
+
+    # 5. Send via centralized Resend email service (bilingual FR/EN responsive template)
     try:
-        html_content = render_template(
-            'emails/otp_email.html',
-            username=user.username,
-            otp_code=otp_code,
-            purpose_label=purpose_label
-        )
-        text_content = render_template(
-            'emails/otp_email.txt',
-            username=user.username,
-            otp_code=otp_code,
-            purpose_label=purpose_label
-        )
-        
-        # 6. Send the email
-        success = send_email(
+        resolved_lang = 'en' if is_en else 'fr'
+        display_name = getattr(user, 'real_name', None) or user.username
+        success = send_verification_email(
             to_email=user.email,
-            subject=subject,
-            html_content=html_content,
-            text_content=text_content,
-            user_id=user.id
+            otp_code=otp_code,
+            user_name=display_name,
+            user_id=user.id,
+            lang=resolved_lang,
+            purpose=purpose,
+            expires_minutes=OTP_EXPIRY_MINUTES,
         )
-        
+
         if success:
-            logger.info(f"[OTP] Email successfully sent to {user.email}")
+            logger.info("[OTP] Email successfully sent to %s (purpose=%s)", user.email, purpose)
             return True
-        else:
-            logger.error(f"[OTP] Failed to send email to {user.email}")
-            return False
-            
+        logger.error("[OTP] Failed to send email to %s (purpose=%s)", user.email, purpose)
+        return False
+
     except Exception as e:
         db.session.rollback()
-        logger.error(f"[OTP] Error rendering or sending email: {e}", exc_info=True)
+        logger.error("[OTP] Error sending email: %s", e, exc_info=True)
         return False
 
 def verify_otp(user: User, otp: str, purpose: str) -> tuple[bool, str]:

@@ -2,6 +2,10 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const {
+  sendVerificationOtpEmail,
+  sendPasswordResetOtpEmail,
+} = require("./emailService");
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -2897,8 +2901,12 @@ function sanitizeClientPublic(c) {
     passwordHash,
     verificationCodeHash,
     verificationCodeExpiresAt,
+    verificationAttempts,
+    verificationSendHistory,
     resetCodeHash,
     resetCodeExpiresAt,
+    resetAttempts,
+    resetSendHistory,
     ...safe
   } = c;
   return {
@@ -2913,6 +2921,42 @@ function sanitizeClientPublic(c) {
       smsWhatsapp: c.notifications?.smsWhatsapp !== false
     }
   };
+}
+
+const CLIENT_OTP_COOLDOWN_MS = 60 * 1000;
+const CLIENT_OTP_WINDOW_MS = 60 * 60 * 1000;
+const CLIENT_OTP_MAX_PER_HOUR = 5;
+const CLIENT_OTP_MAX_ATTEMPTS = 5;
+
+function generateSecure6DigitOtp() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function checkClientOtpRateLimit(history = []) {
+  const now = Date.now();
+  const recent = (Array.isArray(history) ? history : []).filter((ts) => Number.isFinite(ts) && now - ts < CLIENT_OTP_WINDOW_MS);
+  if (recent.length > 0) {
+    const lastTs = Math.max(...recent);
+    const elapsed = now - lastTs;
+    if (elapsed < CLIENT_OTP_COOLDOWN_MS) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((CLIENT_OTP_COOLDOWN_MS - elapsed) / 1000)),
+        reason: "cooldown",
+        recent,
+      };
+    }
+  }
+  if (recent.length >= CLIENT_OTP_MAX_PER_HOUR) {
+    const oldest = Math.min(...recent);
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(60, Math.ceil((CLIENT_OTP_WINDOW_MS - (now - oldest)) / 1000)),
+      reason: "hourly_limit",
+      recent,
+    };
+  }
+  return { allowed: true, retryAfterSeconds: 0, reason: null, recent };
 }
 
 function generateUniqueClientUsername(db, fullName, email) {
@@ -2964,7 +3008,7 @@ function getBearerToken(req) {
   return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
 }
 
-app.post("/api/client/auth/register", (req, res) => {
+app.post("/api/client/auth/register", async (req, res) => {
   const body = req.body || {};
   const fullName = String(body.name || body.fullName || "").trim().slice(0, 120);
   const email = String(body.email || "").trim().toLowerCase().slice(0, 160);
@@ -3012,7 +3056,9 @@ app.post("/api/client/auth/register", (req, res) => {
   }
 
   const now = new Date().toISOString();
-  const verificationCode = String(Math.floor(100000 + Math.random() * 900000));
+  const nowMs = Date.now();
+  const verificationCode = generateSecure6DigitOtp();
+  const lang = String(body.language || "fr").slice(0, 12);
   const customer = {
     id: `CUST-${Date.now().toString().slice(-6)}`,
     accountNumber: generateUniqueAccountNumber(db),
@@ -3023,7 +3069,7 @@ app.post("/api/client/auth/register", (req, res) => {
     city,
     address: "",
     avatar: "",
-    language: String(body.language || "fr").slice(0, 12),
+    language: lang,
     hourFormat: "24-hour",
     role: "client",
     status: "Actif VIP",
@@ -3031,7 +3077,9 @@ app.post("/api/client/auth/register", (req, res) => {
     termsAcceptedAt: now,
     emailVerified: false,
     verificationCodeHash: sha256Hex(verificationCode),
-    verificationCodeExpiresAt: Date.now() + 24 * 3600 * 1000,
+    verificationCodeExpiresAt: nowMs + 15 * 60 * 1000,
+    verificationAttempts: 0,
+    verificationSendHistory: [nowMs],
     passwordHash: hashClientPassword(password),
     notifications: {
       bookingUpdates: true,
@@ -3050,12 +3098,21 @@ app.post("/api/client/auth/register", (req, res) => {
   const sess = createClientSession(db, customer, rememberMe);
   writeDb(db);
 
+  const emailResult = await sendVerificationOtpEmail({
+    to: email,
+    name: fullName,
+    code: verificationCode,
+    lang,
+    expiresMinutes: 15,
+  });
+
   res.status(201).json({
     success: true,
     token: sess.token,
     expiresAt: sess.expiresAt,
     rememberMe: sess.rememberMe,
     emailVerificationRequired: true,
+    emailSent: Boolean(emailResult && emailResult.ok),
     client: sanitizeClientPublic(customer)
   });
 });
@@ -3242,44 +3299,108 @@ app.post("/api/client/auth/verify-email", (req, res) => {
     return res.status(400).json({ error: "Code de vérification invalide ou expiré." });
   }
   if (customer.verificationCodeExpiresAt && customer.verificationCodeExpiresAt < Date.now()) {
+    delete customer.verificationCodeHash;
+    delete customer.verificationCodeExpiresAt;
+    writeDb(db);
     return res.status(400).json({ error: "Ce code a expiré. Demandez un nouveau code." });
   }
+  const attempts = Number(customer.verificationAttempts || 0) + 1;
+  if (attempts > CLIENT_OTP_MAX_ATTEMPTS) {
+    delete customer.verificationCodeHash;
+    delete customer.verificationCodeExpiresAt;
+    writeDb(db);
+    return res.status(429).json({ error: "Nombre maximal de tentatives dépassé. Demandez un nouveau code." });
+  }
   if (sha256Hex(code) !== customer.verificationCodeHash) {
+    customer.verificationAttempts = attempts;
+    if (attempts >= CLIENT_OTP_MAX_ATTEMPTS) {
+      delete customer.verificationCodeHash;
+      delete customer.verificationCodeExpiresAt;
+    }
+    writeDb(db);
     return res.status(400).json({ error: "Code de vérification incorrect." });
   }
   customer.emailVerified = true;
   delete customer.verificationCodeHash;
   delete customer.verificationCodeExpiresAt;
+  delete customer.verificationAttempts;
   writeDb(db);
   res.json({ success: true, client: sanitizeClientPublic(customer) });
 });
 
-app.post("/api/client/auth/resend-verification", (req, res) => {
+app.post("/api/client/auth/resend-verification", async (req, res) => {
   const email = String((req.body || {}).email || "").trim().toLowerCase();
+  const reqLang = String((req.body || {}).language || "").trim();
   if (!email) return res.status(400).json({ error: "Adresse e-mail requise." });
   const db = readDb();
   const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
   if (customer && !customer.emailVerified) {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const rate = checkClientOtpRateLimit(customer.verificationSendHistory);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: rate.reason === "cooldown"
+          ? `Veuillez patienter ${rate.retryAfterSeconds} secondes avant de demander un nouveau code.`
+          : "Limite horaire de renvoi atteinte. Réessayez plus tard.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      });
+    }
+    const nowMs = Date.now();
+    const code = generateSecure6DigitOtp();
     customer.verificationCodeHash = sha256Hex(code);
-    customer.verificationCodeExpiresAt = Date.now() + 24 * 3600 * 1000;
+    customer.verificationCodeExpiresAt = nowMs + 15 * 60 * 1000;
+    customer.verificationAttempts = 0;
+    customer.verificationSendHistory = [...rate.recent, nowMs];
     writeDb(db);
+
+    const emailResult = await sendVerificationOtpEmail({
+      to: customer.email,
+      name: customer.name || customer.username,
+      code,
+      lang: reqLang || customer.language || "fr",
+      expiresMinutes: 15,
+    });
+    if (!emailResult.ok) {
+      return res.status(502).json({
+        error: "Impossible d'envoyer l'e-mail de vérification pour le moment. Réessayez dans quelques instants.",
+      });
+    }
   }
-  res.json({ success: true, message: "Si un compte non vérifié correspond, un nouveau code de vérification a été généré." });
+  res.json({ success: true, message: "Si un compte non vérifié correspond, un nouveau code de vérification a été envoyé." });
 });
 
-app.post("/api/client/auth/forgot-password", (req, res) => {
+app.post("/api/client/auth/forgot-password", async (req, res) => {
   const email = String((req.body || {}).email || "").trim().toLowerCase();
+  const reqLang = String((req.body || {}).language || "").trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return res.status(400).json({ error: "Veuillez saisir une adresse e-mail valide." });
   }
   const db = readDb();
   const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
   if (customer) {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const rate = checkClientOtpRateLimit(customer.resetSendHistory);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: rate.reason === "cooldown"
+          ? `Veuillez patienter ${rate.retryAfterSeconds} secondes avant de demander un nouveau code.`
+          : "Limite horaire atteinte. Veuillez réessayer plus tard.",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      });
+    }
+    const nowMs = Date.now();
+    const code = generateSecure6DigitOtp();
     customer.resetCodeHash = sha256Hex(code);
-    customer.resetCodeExpiresAt = Date.now() + 30 * 60 * 1000; // 30 minutes
+    customer.resetCodeExpiresAt = nowMs + 30 * 60 * 1000; // 30 minutes
+    customer.resetAttempts = 0;
+    customer.resetSendHistory = [...rate.recent, nowMs];
     writeDb(db);
+
+    await sendPasswordResetOtpEmail({
+      to: customer.email,
+      name: customer.name || customer.username,
+      code,
+      lang: reqLang || customer.language || "fr",
+      expiresMinutes: 30,
+    });
   }
   // Never reveal whether email exists
   res.json({
@@ -3301,13 +3422,28 @@ app.post("/api/client/auth/reset-password", (req, res) => {
   }
   const db = readDb();
   const customer = (db.customers || []).find((c) => String(c.email || "").trim().toLowerCase() === email);
-  if (!customer || !customer.resetCodeHash || customer.resetCodeExpiresAt < Date.now() || sha256Hex(code) !== customer.resetCodeHash) {
+  if (!customer || !customer.resetCodeHash || customer.resetCodeExpiresAt < Date.now()) {
     return res.status(400).json({ error: "Code de réinitialisation invalide ou expiré." });
+  }
+  const attempts = Number(customer.resetAttempts || 0) + 1;
+  if (attempts > CLIENT_OTP_MAX_ATTEMPTS || sha256Hex(code) !== customer.resetCodeHash) {
+    customer.resetAttempts = attempts;
+    if (attempts >= CLIENT_OTP_MAX_ATTEMPTS) {
+      delete customer.resetCodeHash;
+      delete customer.resetCodeExpiresAt;
+    }
+    writeDb(db);
+    return res.status(attempts > CLIENT_OTP_MAX_ATTEMPTS ? 429 : 400).json({
+      error: attempts >= CLIENT_OTP_MAX_ATTEMPTS
+        ? "Nombre maximal de tentatives dépassé. Demandez un nouveau code."
+        : "Code de réinitialisation invalide ou expiré."
+    });
   }
   customer.passwordHash = hashClientPassword(password);
   delete customer.password;
   delete customer.resetCodeHash;
   delete customer.resetCodeExpiresAt;
+  delete customer.resetAttempts;
   // Invalidate existing sessions on password reset
   db.clientSessions = (db.clientSessions || []).filter((s) => s.accountNumber !== customer.accountNumber);
   writeDb(db);

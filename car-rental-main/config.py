@@ -65,7 +65,11 @@ class Config:
     os.makedirs(os.path.join(UPLOAD_FOLDER, 'parcels'), exist_ok=True)
     MAX_CONTENT_LENGTH = 55 * 1024 * 1024  # 55 Mo (documents de contrat jusqu à 50 Mo)
     
-    # Mail configuration for 3M SERVICES
+    # Resend transactional email configuration (primary)
+    RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
+    RESEND_FROM_EMAIL = os.environ.get('RESEND_FROM_EMAIL', '3M SERVICES <no-reply@3mservice.shop>')
+
+    # Mail configuration for 3M SERVICES (optional SMTP fallback)
     MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
     MAIL_PORT = int(os.environ.get('MAIL_PORT', 587))
     MAIL_USE_TLS = os.environ.get('MAIL_USE_TLS', 'true').lower() in ['true', 'on', '1']
@@ -76,7 +80,7 @@ class Config:
     
     # 3M Services specific configuration
     APP_NAME = '3M SERVICES'
-    COMPANY_NAME = '3M SERVICES SARL'
+    COMPANY_NAME = '3M SERVICES'
     COMPANY_PHONE = '+237 691 78 64 47'
     COMPANY_EMAIL = 'contact@3mservice.shop'
-    COMPANY_ADDRESS = 'Omnisports, Face Pharmacie Le Bon Berger, Yaoundé, Cameroun'
+    COMPANY_ADDRESS = 'Yaoundé – Nouvelle Route Omnisports, Cameroun'
