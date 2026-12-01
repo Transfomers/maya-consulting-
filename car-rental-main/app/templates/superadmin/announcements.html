@@ -23,7 +23,7 @@
             <label class="sa-check"><input type="checkbox" name="channels" value="in_app" checked> Notification dans l'application</label>
             <label class="sa-check {{ '' if mail_ready else 'opacity-50' }}"><input type="checkbox" name="channels" value="email" {{ '' if mail_ready else 'disabled' }}> E-mail</label>
         </div>
-        {% if not mail_ready %}<p class="sa-muted mt-2 mb-0">E-mail indisponible : la messagerie n'est pas configurée (MAIL_PASSWORD). SMS et WhatsApp ne sont pas intégrés.</p>{% endif %}
+        {% if not mail_ready %}<p class="sa-muted mt-2 mb-0">E-mail indisponible : la messagerie n'est pas configurée (RESEND_API_KEY / MAIL_PASSWORD). SMS et WhatsApp ne sont pas intégrés.</p>{% endif %}
         <div class="sa-form-actions"><button class="btn btn-brand"><i class="bi bi-megaphone"></i> Publier</button></div>
     </form>
     <section class="sa-card p-0">

@@ -160,12 +160,31 @@ def announcements():
         if 'email' in channels:
             from html import escape
             from app.services.email_service import send_email
+            body_html = escape(body).replace('\n', '<br>')
+            branded_html = (
+                f'<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;">'
+                f'<div style="background:#0B0D12;color:#ffffff;padding:20px 24px;border-bottom:3px solid #E20713;">'
+                f'<div style="font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:#f87171;font-weight:700;">3M SERVICES · ANNONCE OFFICIELLE</div>'
+                f'<h2 style="margin:6px 0 0;font-size:20px;color:#ffffff;">{escape(title)}</h2>'
+                f'</div>'
+                f'<div style="padding:24px;color:#1f2937;font-size:15px;line-height:1.65;">{body_html}'
+                f'<div style="margin-top:24px;"><a href="https://3mservice.shop" style="display:inline-block;background:#E20713;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:999px;font-weight:700;font-size:14px;">Accéder à 3M SERVICES</a></div>'
+                f'</div>'
+                f'<div style="background:#f9fafb;padding:14px 24px;font-size:12px;color:#6b7280;border-top:1px solid #e5e7eb;">'
+                f'3M SERVICES — Yaoundé – Nouvelle Route Omnisports, Cameroun · https://3mservice.shop</div></div>'
+            )
             for u in users:
                 email = (u.email or '').strip()
-                if not email or email.endswith('.invalid') or email.endswith('visiteur.3mservices.cm'):
+                if (
+                    not email
+                    or '@' not in email
+                    or email.endswith('.invalid')
+                    or email.endswith('visiteur.3mservices.cm')
+                    or email.endswith('@visitor.3mservices.local')
+                ):
                     continue
                 try:
-                    if send_email(email, title, f'<p>{escape(body).replace(chr(10), "<br>")}</p>', body, user_id=u.id):
+                    if send_email(email, title, branded_html, body, user_id=u.id):
                         sent += 1
                     else:
                         failed += 1
@@ -185,7 +204,11 @@ def announcements():
     audiences = [('all', 'Tout le monde'), ('staff', 'Toute l’équipe'), ('clients', 'Tous les clients')] + \
                 [(f'role:{k}', f'Rôle : {v}') for k, v in staff_roles().items()]
     counts = {a: len(_recipients(a)) for a, _ in audiences}
-    mail_ready = bool(current_app.config.get('MAIL_PASSWORD'))
+    mail_ready = bool(
+        os.environ.get('RESEND_API_KEY')
+        or current_app.config.get('RESEND_API_KEY')
+        or current_app.config.get('MAIL_PASSWORD')
+    )
     return render_template('superadmin/announcements.html', items=items, pg=pg, audiences=audiences, counts=counts,
                            mail_ready=mail_ready, audience_labels=dict(audiences))
 
