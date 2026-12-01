@@ -690,6 +690,59 @@ def settings():
                            assignable=convs.assignable_admins())
 
 
+# ── Suppression d'utilisateurs par le Super Admin ────────────────────────────
+@superadmin_bp.route('/superadmin/admins/<int:uid>/delete', methods=['POST'])
+@login_required
+@super_admin_only
+def admin_delete(uid):
+    _check_csrf()
+    if uid == current_user.id:
+        flash('Vous ne pouvez pas supprimer votre propre compte Super Admin.', 'danger')
+        return redirect(url_for('superadmin.admins'))
+    target = User.query.filter_by(id=uid, is_deleted=False).first_or_404()
+    old_label = f'{target.real_name or target.username} ({target.email})'
+    ts = int(datetime.utcnow().timestamp())
+    target.is_deleted = True
+    target.is_active = False
+    target.is_suspended = True
+    target.deleted_at = datetime.utcnow()
+    target.username = f'deleted_staff_{target.id}_{ts}'
+    target.email = f'deleted_{target.id}_{ts}@deleted.3mservice.shop'
+    target.phone = None
+    target.phone_key = None
+    record('USER_DELETED', 'admins', 'User', target.id, old_label, commit=False)
+    db.session.commit()
+    flash(f'Compte administrateur « {old_label} » supprimé avec succès.', 'success')
+    return redirect(url_for('superadmin.admins'))
+
+
+@superadmin_bp.route('/superadmin/clients/<int:cid>/delete', methods=['POST'])
+@login_required
+@super_admin_only
+def client_delete(cid):
+    _check_csrf()
+    target = User.query.filter_by(id=cid, role='client', is_deleted=False).first_or_404()
+    old_label = f'{target.real_name or target.username} ({target.email})'
+    ts = int(datetime.utcnow().timestamp())
+    target.is_deleted = True
+    target.is_active = False
+    target.is_suspended = True
+    target.deleted_at = datetime.utcnow()
+    target.username = f'deleted_client_{target.id}_{ts}'
+    target.email = f'deleted_client_{target.id}_{ts}@deleted.3mservice.shop'
+    target.phone = None
+    target.phone_key = None
+    target.real_name = None
+    target.first_name = None
+    target.last_name = None
+    target.address = None
+    target.city = None
+    record('CLIENT_DELETED', 'clients', 'User', target.id, old_label, commit=False)
+    db.session.commit()
+    flash(f'Compte client « {old_label} » supprimé avec succès.', 'success')
+    return redirect(url_for('superadmin.clients'))
+
+
 # Administrateurs, rôles, ré-authentification (module séparé, même blueprint)
 from app.routes import sa_admins  # noqa: E402,F401
 from app.routes import sa_platform  # noqa: E402,F401

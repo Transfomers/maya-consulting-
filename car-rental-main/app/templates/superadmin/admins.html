@@ -5,7 +5,7 @@
 <div class="sa-head">
     <div>
         <h1 class="sa-title">Administrateurs <span class="sa-badge">{{ counts.total }}</span></h1>
-        <p class="sa-sub">Comptes de l'équipe : rôles, modules, statut et activité. Un compte n'est jamais supprimé : il est désactivé et son historique est conservé.</p>
+        <p class="sa-sub">Comptes de l'équipe : rôles, modules, statut, activité et suppression par le Super Admin.</p>
     </div>
     <a class="btn btn-brand" href="{{ url_for('superadmin.admin_create') }}"><i class="bi bi-person-plus"></i> Nouvel administrateur</a>
 </div>
@@ -38,7 +38,7 @@
     {% if items %}
     <div class="table-responsive">
     <table class="sa-table">
-        <thead><tr><th>Administrateur</th><th class="sa-hide-sm">Téléphone</th><th>Rôle</th><th class="sa-hide-md">Modules</th><th>Statut</th><th class="sa-hide-sm">Dernière connexion</th><th class="sa-hide-md">Dernière activité</th><th class="sa-hide-md">Créé le</th></tr></thead>
+        <thead><tr><th>Administrateur</th><th class="sa-hide-sm">Téléphone</th><th>Rôle</th><th class="sa-hide-md">Modules</th><th>Statut</th><th class="sa-hide-sm">Dernière connexion</th><th class="sa-hide-md">Dernière activité</th><th class="sa-hide-md">Créé le</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
         {% for u in items %}
         <tr class="is-clickable" onclick="location.href='{{ url_for('superadmin.admin_detail', uid=u.id) }}'">
@@ -50,6 +50,14 @@
             <td class="sa-hide-sm sa-muted">{{ last_login.get(u.id)|local_dt('%d/%m/%Y %H:%M') or 'Jamais' }}</td>
             <td class="sa-hide-md sa-muted">{{ last_action.get(u.id)|local_dt('%d/%m/%Y %H:%M') or '—' }}</td>
             <td class="sa-hide-md sa-muted">{{ u.created_at|local_dt('%d/%m/%Y') }}</td>
+            <td class="text-end text-nowrap" onclick="event.stopPropagation();">
+                {% if u.id != current_user.id %}
+                <form method="post" action="{{ url_for('superadmin.admin_delete', uid=u.id) }}" class="d-inline" onsubmit="return confirm('Supprimer définitivement cet utilisateur ?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Supprimer cet utilisateur"><i class="bi bi-trash"></i></button>
+                </form>
+                {% else %}<span class="sa-muted">—</span>{% endif %}
+            </td>
         </tr>
         {% endfor %}
         </tbody>

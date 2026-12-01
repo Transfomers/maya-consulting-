@@ -38,7 +38,7 @@
     {% if items %}
     <div class="table-responsive">
     <table class="sa-table">
-        <thead><tr><th>Client</th><th>Identifiant</th><th class="sa-hide-sm">Contact</th><th class="sa-hide-sm">Source</th><th class="sa-hide-sm">Administrateur</th><th>Statut</th><th class="text-end">Inscrit le</th></tr></thead>
+        <thead><tr><th>Client</th><th>Identifiant</th><th class="sa-hide-sm">Contact</th><th class="sa-hide-sm">Source</th><th class="sa-hide-sm">Administrateur</th><th>Statut</th><th class="text-end">Inscrit le</th>{% if current_user.role == 'super_admin' %}<th class="text-end">Actions</th>{% endif %}</tr></thead>
         <tbody>
         {% for u in items %}
         <tr class="is-clickable" onclick="location.href='{{ url_for('superadmin.client_detail', cid=u.id) }}'">
@@ -49,6 +49,14 @@
             <td class="sa-hide-sm">{{ (admins[u.assigned_admin_id].real_name or admins[u.assigned_admin_id].username) if u.assigned_admin_id in admins else '—' }}</td>
             <td>{% if u.is_suspended %}<span class="sa-pill new">Suspendu</span>{% else %}<span class="sa-pill {{ u.client_status or 'active' }}">{{ statuses.get(u.client_status or 'active') }}</span>{% endif %}</td>
             <td class="text-end sa-muted text-nowrap">{{ u.created_at|local_dt('%d/%m/%Y') }}</td>
+            {% if current_user.role == 'super_admin' %}
+            <td class="text-end text-nowrap" onclick="event.stopPropagation();">
+                <form method="post" action="{{ url_for('superadmin.client_delete', cid=u.id) }}" class="d-inline" onsubmit="return confirm('Supprimer définitivement ce client ?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Supprimer ce client"><i class="bi bi-trash"></i></button>
+                </form>
+            </td>
+            {% endif %}
         </tr>
         {% endfor %}
         </tbody>
