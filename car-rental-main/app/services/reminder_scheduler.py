@@ -258,6 +258,22 @@ def run_scheduled_reminders(now_utc: datetime = None) -> dict:
     except Exception as exc:
         logger.error("[SCHEDULER] Retry worker warning: %s", exc)
 
+    # 6. Automated Daily Operations Report generation (00:05+ WAT -> compiles yesterday idempotently)
+    try:
+        if now_wat.hour > 0 or now_wat.minute >= 5:
+            from app.services.daily_operations import generate_daily_report
+            yesterday_wat = today_wat - timedelta(days=1)
+            _, created = generate_daily_report(
+                target_date=yesterday_wat,
+                preset_key="daily",
+                agency_id=None,
+                operator=None,
+                operator_name="Système Automatique (00:05 WAT)",
+            )
+            summary["daily_ops_generated"] = 1 if created else 0
+    except Exception as exc:
+        logger.error("[SCHEDULER] Daily operations report generation error: %s", exc, exc_info=True)
+
     return summary
 
 

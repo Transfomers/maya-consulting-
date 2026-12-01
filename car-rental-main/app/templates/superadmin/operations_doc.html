@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JOURNAL D'EXPLOITATION — {{ doc.reference }} — 3M SERVICES</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}?v=3m">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        /* Exact 3M SERVICES downloadable official document design (matching mission_document.html) */
+        body { background: #f1f5f9; color: #6E2323; font-family: "Courier New", Courier, monospace; padding: 1.5rem 1rem; }
+        .no-print-bar { max-width: 900px; margin: 0 auto 1rem auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .workflow-bar { max-width: 900px; margin: 0 auto 1rem auto; background: #fff; border: 1px solid #e2e8f0; border-radius: .65rem; padding: .85rem 1rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .doc-sheet { max-width: 900px; margin: 0 auto; background: #fff; border-radius: 0.75rem; border: 1px solid #e2e8f0; box-shadow: 0 10px 30px rgba(15,23,42,.08); overflow: hidden; }
+        .doc-body-pad { padding: 2.3rem 2.6rem 1.8rem; }
+        .doc-header { padding-bottom: 1.15rem; margin-bottom: 1.35rem; border-bottom: 2px solid #E20713; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+        .doc-title-serif { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 2.05rem; line-height: 1.12; color: #E20713; margin-bottom: 0.5rem; }
+        .doc-meta-mono { font-family: "Courier New", Courier, monospace; font-size: 0.84rem; color: #7A2E2E; line-height: 1.55; }
+        .brand-logo-img { width: 78px; height: 78px; object-fit: contain; display: block; }
+        .sec-heading { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 1.08rem; color: #9B1B1B; margin: 1.45rem 0 .65rem; padding-bottom: .25rem; border-bottom: 1px solid rgba(180, 58, 58, 0.35); }
+        .doc-box { border: 1px solid #B43A3A; border-radius: 0; padding: .85rem 1rem; background: #ffffff; height: 100%; }
+        .doc-box h6 { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: .95rem; color: #9B1B1B; font-weight: 700; margin-bottom: .5rem; }
+        .doc-kv { display: flex; justify-content: space-between; gap: .5rem; font-size: .81rem; padding: .24rem 0; border-bottom: 1px solid rgba(180, 58, 58, 0.22); }
+        .doc-kv:last-child { border-bottom: none; }
+        .doc-kv span:first-child { color: #9B1B1B; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+        .doc-kv span:last-child { font-weight: 700; color: #6E2323; text-align: right; }
+        .doc-sheet table.table-bordered { border-color: #B43A3A !important; font-size: .8rem; }
+        .doc-sheet table.table-bordered th,
+        .doc-sheet table.table-bordered td { border-color: #B43A3A !important; color: #6E2323; vertical-align: top; }
+        .doc-sheet table.table-bordered thead th { background: #FFF7F7 !important; font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #9B1B1B !important; font-weight: 700; }
+        .sig-box { border: 1px solid #B43A3A; border-radius: 0; min-height: 92px; padding: .7rem .85rem; font-size: .77rem; color: #7A2E2E; display: flex; flex-direction: column; justify-content: space-between; }
+        .doc-red-footer { background: #E20713; color: #ffffff; padding: 1.05rem 2.6rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 0.94rem; }
+        @media (max-width: 767.98px) {
+            body { padding: 0.6rem 0.4rem; }
+            .doc-body-pad { padding: 1.1rem 0.85rem 1.2rem; }
+            .doc-header { flex-direction: column-reverse; }
+            .doc-title-serif { font-size: 1.45rem; }
+            .brand-logo-img { width: 54px; height: 54px; }
+            .doc-red-footer { padding: 0.9rem 1rem; flex-direction: column; align-items: flex-start; font-size: 0.84rem; }
+        }
+        @media print {
+            body { background: #fff; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .no-print-bar, .workflow-bar, .obs-edit-panel { display: none !important; }
+            .doc-sheet { box-shadow: none; border: none; border-radius: 0; max-width: 100%; }
+            .doc-body-pad { padding: 1rem 1.2rem; }
+            .doc-red-footer { background: #E20713 !important; color: #ffffff !important; }
+        }
+    </style>
+</head>
+<body>
+{% set k = snap.get('kpis', {}) %}
+{% set st_lbl, st_cls = status_labels.get(doc.status, (doc.status, 'secondary')) %}
+
+<!-- Top Action Bar -->
+<div class="no-print-bar">
+    <a href="{{ url_for('superadmin.operations') }}" class="btn btn-outline-secondary btn-sm fw-semibold rounded-3">
+        <i class="bi bi-arrow-left me-1"></i> Retour Rapports &amp; Exploitation
+    </a>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if versions|length > 1 %}
+        <select class="form-select form-select-sm" style="width:auto;" onchange="location.href=this.value">
+            {% for v in versions %}
+            <option value="{{ url_for('superadmin.operation_doc', rid=v.id) }}" {{ 'selected' if v.id == doc.id }}>{{ v.reference }} (v{{ v.version }} · {{ v.status }})</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        <button type="button" class="btn btn-dark btn-sm fw-semibold" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Imprimer
+        </button>
+        <a href="{{ url_for('superadmin.operation_pdf', rid=doc.id) }}" class="btn btn-danger btn-sm fw-semibold">
+            <i class="bi bi-file-earmark-pdf me-1"></i> Télécharger PDF
+        </a>
+    </div>
+</div>
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div style="max-width:900px;margin:0 auto 0.75rem;font-family:sans-serif;">
+    {% for cat, msg in messages %}
+    <div class="alert alert-{{ cat }} py-2 px-3 small mb-1">{{ msg }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<!-- Workflow & Validation Bar -->
+<div class="workflow-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge bg-{{ st_cls }}">{{ st_lbl }}</span>
+        <span class="small text-muted">Version <strong>v{{ doc.version }}</strong> · Workflow : <code>DRAFT → GENERATED → PENDING_VALIDATION → VALIDATED → ARCHIVED</code></span>
+        {% if doc.rejection_reason %}
+        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rejeté : {{ doc.rejection_reason }}</span>
+        {% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if not doc.is_archived and doc.status in ('DRAFT', 'GENERATED') %}
+        <form method="post" action="{{ url_for('superadmin.operation_submit', rid=doc.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-warning fw-semibold"><i class="bi bi-send-check me-1"></i> Soumettre pour validation</button>
+        </form>
+        {% endif %}
+
+        {% if current_user.role == 'super_admin' and not doc.is_archived %}
+            {% if doc.status in ('GENERATED', 'PENDING_VALIDATION', 'DRAFT') %}
+            <form method="post" action="{{ url_for('superadmin.operation_validate', rid=doc.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-primary fw-semibold"><i class="bi bi-check2-circle me-1"></i> Valider</button>
+            </form>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#rejectBox">
+                <i class="bi bi-x-circle me-1"></i> Rejeter
+            </button>
+            {% endif %}
+            <form method="post" action="{{ url_for('superadmin.operation_archive', rid=doc.id) }}" class="d-inline" onsubmit="return confirm('Archiver officiellement ce rapport ? Il deviendra définitivement en lecture seule.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-success fw-semibold"><i class="bi bi-lock-fill me-1"></i> Archiver officiellement</button>
+            </form>
+        {% endif %}
+
+        {% if current_user.role == 'super_admin' and doc.is_archived %}
+        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="collapse" data-bs-target="#correctBox">
+            <i class="bi bi-git me-1"></i> Créer version corrective (v{{ doc.version + 1 }})
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- Reject form -->
+    <div class="collapse w-100 mt-2" id="rejectBox">
+        <form method="post" action="{{ url_for('superadmin.operation_reject', rid=doc.id) }}" class="d-flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="rejection_reason" class="form-control form-control-sm" placeholder="Motif obligatoire du rejet…" required minlength="5">
+            <button type="submit" class="btn btn-sm btn-danger text-nowrap">Confirmer le rejet</button>
+        </form>
+    </div>
+
+    <!-- Create corrected version from archived -->
+    <div class="collapse w-100 mt-2" id="correctBox">
+        <form method="post" action="{{ url_for('superadmin.operation_correct', rid=doc.id) }}" class="d-flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="correction_reason" class="form-control form-control-sm" placeholder="Motif obligatoire de la version corrective v{{ doc.version + 1 }}…" required minlength="5">
+            <button type="submit" class="btn btn-sm btn-dark text-nowrap">Créer v{{ doc.version + 1 }}</button>
+        </form>
+    </div>
+</div>
+
+<!-- OFFICIAL 3M SERVICES DOCUMENT SHEET -->
+<div class="doc-sheet">
+    <div class="doc-body-pad">
+        <!-- Header (matching mission_document.html) -->
+        <div class="doc-header">
+            <div>
+                <div class="doc-title-serif">3M SERVICES — JOURNAL D'EXPLOITATION</div>
+                <div class="doc-meta-mono">
+                    <strong>Référence :</strong> {{ doc.reference }} (Version {{ doc.version }}) &nbsp;|&nbsp; <strong>Statut :</strong> {{ st_lbl }}<br>
+                    <strong>Agence :</strong> {{ doc.agency_name or '3M SERVICES — Agence Omnisports, Yaoundé' }}<br>
+                    <strong>Période :</strong> {{ doc.shift_label }} · {{ doc.period_start|local_dt('%d/%m/%Y %H:%M') }} → {{ doc.period_end|local_dt('%d/%m/%Y %H:%M') }} ({{ doc.timezone }})<br>
+                    <strong>Opérateur :</strong> {{ doc.operator_name or 'Système Automatique' }} &nbsp;|&nbsp; <strong>Généré le :</strong> {{ snap.get('generated_at_wat') or '—' }}
+                </div>
+            </div>
+            <img src="{{ url_for('static', filename='images/3m-logo.png') }}" alt="3M SERVICES" class="brand-logo-img" onerror="this.style.display='none'">
+        </div>
+
+        {% if snap.get('discrepancies') %}
+        <div class="doc-box mb-3" style="background:#FFF5F5;">
+            <h6><i class="bi bi-exclamation-triangle-fill me-1"></i> Alertes &amp; Écarts Détectés</h6>
+            {% for d in snap.get('discrepancies', []) %}
+            <div class="small fw-bold">• {{ d }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- SECTION 01 — SYNTHÈSE JOURNALIÈRE -->
+        <div class="sec-heading">SECTION 01 — SYNTHÈSE JOURNALIÈRE</div>
+        <div class="row g-3 mb-2">
+            <div class="col-md-6">
+                <div class="doc-box">
+                    <h6>Synthèse Financière (FCFA)</h6>
+                    <div class="doc-kv"><span>Total Facturé</span><span>{{ '{:,}'.format(k.get('total_invoiced', 0)|int).replace(',', ' ') }} FCFA</span></div>
+                    <div class="doc-kv"><span>Encaissements Réels</span><span>{{ '{:,}'.format(k.get('total_collected', 0)|int).replace(',', ' ') }} FCFA</span></div>
+                    <div class="doc-kv"><span>Solde Impayé (Créances)</span><span>{{ '{:,}'.format(k.get('total_outstanding', 0)|int).replace(',', ' ') }} FCFA</span></div>
+                    <div class="doc-kv"><span>Dépenses d'Exploitation</span><span>{{ '{:,}'.format(k.get('total_expenses', 0)|int).replace(',', ' ') }} FCFA</span></div>
+                    <div class="doc-kv"><span>Remboursements</span><span>{{ '{:,}'.format(k.get('total_refunds', 0)|int).replace(',', ' ') }} FCFA</span></div>
+                    <div class="doc-kv"><span>Flux Net de Caisse</span><span>{{ '{:,}'.format(k.get('net_cash_movement', 0)|int).replace(',', ' ') }} FCFA</span></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="doc-box">
+                    <h6>Synthèse Opérationnelle &amp; Clientèle</h6>
+                    <div class="doc-kv"><span>Total Opérations</span><span>{{ k.get('total_operations', 0) }}</span></div>
+                    <div class="doc-kv"><span>Réservations (Conf. / Att. / Ann.)</span><span>{{ k.get('total_reservations', 0) }} ({{ k.get('reservations_confirmed', 0) }} / {{ k.get('reservations_pending', 0) }} / {{ k.get('reservations_cancelled', 0) }})</span></div>
+                    <div class="doc-kv"><span>Factures Émises</span><span>{{ k.get('total_invoices', 0) }}</span></div>
+                    <div class="doc-kv"><span>Clients Nouveaux / Actifs</span><span>{{ k.get('new_clients', 0) }} / {{ k.get('active_clients', 0) }}</span></div>
+                    <div class="doc-kv"><span>Visiteurs Site Web</span><span>{{ k.get('site_visitors', 0) }}</span></div>
+                    <div class="doc-kv"><span>Messages Chat / Incidents Ouverts</span><span>{{ k.get('chat_requests', 0) }} / {{ k.get('open_incidents', 0) }}</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 02 — OPÉRATIONS, MISSIONS & RÉSERVATIONS -->
+        <div class="sec-heading">SECTION 02 — OPÉRATIONS, MISSIONS &amp; RÉSERVATIONS</div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm mb-2">
+                <thead><tr><th>Date/Heure</th><th>Référence</th><th>Client</th><th>Service</th><th class="text-end">Montant</th><th>Statut</th><th>Opérateur</th></tr></thead>
+                <tbody>
+                    {% for op in snap.get('operations', []) %}
+                    <tr>
+                        <td class="text-nowrap">{{ op.datetime_wat }}</td>
+                        <td class="fw-bold">{{ op.reference }}</td>
+                        <td>{{ op.customer }}</td>
+                        <td>{{ op.service }}</td>
+                        <td class="text-end text-nowrap">{{ '{:,}'.format(op.amount|int).replace(',', ' ') }} F</td>
+                        <td>{{ op.status }}</td>
+                        <td>{{ op.operator }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center py-2">Aucune opération enregistrée sur cette période.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- SECTION 03 — PARC AUTOMOBILE -->
+        <div class="sec-heading">SECTION 03 — PARC AUTOMOBILE</div>
+        <div class="row g-3 mb-2">
+            <div class="col-md-5">
+                <div class="doc-box">
+                    <div class="doc-kv"><span>Total Véhicules</span><span>{{ k.get('fleet_total', 0) }}</span></div>
+                    <div class="doc-kv"><span>Disponibles</span><span>{{ k.get('fleet_available', 0) }}</span></div>
+                    <div class="doc-kv"><span>En Location / Mission</span><span>{{ k.get('fleet_rented', 0) }}</span></div>
+                    <div class="doc-kv"><span>En Maintenance</span><span>{{ k.get('fleet_maintenance', 0) }}</span></div>
+                    <div class="doc-kv"><span>Taux d'Utilisation</span><span>{{ k.get('fleet_utilization_pct', 0) }} %</span></div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0">
+                        <thead><tr><th>Immatriculation</th><th>Véhicule</th><th>Statut</th><th>Chauffeur</th></tr></thead>
+                        <tbody>
+                            {% for f in snap.get('fleet', [])[:10] %}
+                            <tr><td class="fw-bold">{{ f.plate }}</td><td>{{ f.vehicle }}</td><td>{{ f.status }}</td><td>{{ f.driver }}</td></tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center">Aucun véhicule enregistré.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 04 — APPARTEMENTS & HÉBERGEMENT -->
+        <div class="sec-heading">SECTION 04 — APPARTEMENTS &amp; HÉBERGEMENT</div>
+        <div class="row g-3 mb-2">
+            <div class="col-md-5">
+                <div class="doc-box">
+                    <div class="doc-kv"><span>Total Résidences</span><span>{{ k.get('apartments_total', 0) }}</span></div>
+                    <div class="doc-kv"><span>Disponibles / Occupées</span><span>{{ k.get('apartments_available', 0) }} / {{ k.get('apartments_occupied', 0) }}</span></div>
+                    <div class="doc-kv"><span>Check-ins / Check-outs</span><span>{{ k.get('apartments_checkins', 0) }} / {{ k.get('apartments_checkouts', 0) }}</span></div>
+                    <div class="doc-kv"><span>Annulations</span><span>{{ k.get('apartments_cancelled', 0) }}</span></div>
+                    <div class="doc-kv"><span>Taux d'Occupation</span><span>{{ k.get('apartments_occupancy_pct', 0) }} %</span></div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0">
+                        <thead><tr><th>Réf.</th><th>Client</th><th>Séjour</th><th class="text-end">Montant</th><th>Statut</th></tr></thead>
+                        <tbody>
+                            {% for a in snap.get('apartments', []) %}
+                            <tr><td class="fw-bold">{{ a.reference }}</td><td>{{ a.guest }}</td><td>{{ a.check_in }} → {{ a.check_out }}</td><td class="text-end">{{ '{:,}'.format(a.amount|int).replace(',', ' ') }} F</td><td>{{ a.status }}</td></tr>
+                            {% else %}
+                            <tr><td colspan="5" class="text-center">Aucune nouvelle réservation de résidence sur cette période.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 05 — MUPOCAM & ÉCHÉANCES -->
+        <div class="sec-heading">SECTION 05 — MUPOCAM &amp; ÉCHÉANCES CONTRATS</div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm mb-2">
+                <thead><tr><th>Référence Contrat</th><th>Objet</th><th class="text-end">Attendu</th><th class="text-end">Payé</th><th class="text-end">Solde Restant</th><th>Statut</th></tr></thead>
+                <tbody>
+                    {% for m in snap.get('mupocam', []) %}
+                    <tr>
+                        <td class="fw-bold">{{ m.reference }}</td>
+                        <td>{{ m.subject }}</td>
+                        <td class="text-end">{{ '{:,}'.format(m.expected|int).replace(',', ' ') }} F</td>
+                        <td class="text-end">{{ '{:,}'.format(m.paid_total|int).replace(',', ' ') }} F</td>
+                        <td class="text-end fw-bold">{{ '{:,}'.format(m.outstanding|int).replace(',', ' ') }} F</td>
+                        <td>{{ m.status }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="text-center py-2">Aucune échéance MUPOCAM / contrat sur cette période.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- SECTION 06 — FACTURATION & TRÉSORERIE -->
+        <div class="sec-heading">SECTION 06 — FACTURATION &amp; TRÉSORERIE</div>
+        <div class="row g-3 mb-2">
+            <div class="col-md-5">
+                <div class="doc-box">
+                    <h6>Répartition par Mode de Paiement</h6>
+                    {% for meth, val in (snap.get('revenue_by_method') or {}).items() %}
+                    <div class="doc-kv"><span>{{ meth }}</span><span>{{ '{:,}'.format(val|int).replace(',', ' ') }} FCFA</span></div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0">
+                        <thead><tr><th>Heure</th><th>Facture</th><th>Client</th><th class="text-end">Total</th><th class="text-end">Payé</th><th>Statut</th></tr></thead>
+                        <tbody>
+                            {% for inv in snap.get('invoices', []) %}
+                            <tr><td>{{ inv.time_wat }}</td><td class="fw-bold">{{ inv.reference }}</td><td>{{ inv.client }}</td><td class="text-end">{{ '{:,}'.format(inv.total|int).replace(',', ' ') }} F</td><td class="text-end">{{ '{:,}'.format(inv.paid|int).replace(',', ' ') }} F</td><td>{{ inv.status }}</td></tr>
+                            {% else %}
+                            <tr><td colspan="6" class="text-center">Aucune facture émise sur cette période.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 07 — CLIENTS, VISITEURS & CHAT / MESSAGERIE -->
+        <div class="sec-heading">SECTION 07 — CLIENTS, VISITEURS &amp; RELATION CLIENT / CHAT</div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm mb-2">
+                <thead><tr><th>Heure</th><th>Canal</th><th>Client / Fil</th><th>Aperçu du message</th><th>Statut</th></tr></thead>
+                <tbody>
+                    {% for ch in snap.get('chats', []) %}
+                    <tr><td>{{ ch.time_wat }}</td><td>{{ ch.channel }}</td><td class="fw-bold">{{ ch.thread }}</td><td>{{ ch.preview }}</td><td>{{ ch.status }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center py-2">Aucun nouveau message chat ou formulaire sur cette période (Non lus globaux : {{ k.get('chat_unread', 0) }}).</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- SECTION 08 — INCIDENTS & MAINTENANCE -->
+        <div class="sec-heading">SECTION 08 — INCIDENTS &amp; MAINTENANCE</div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm mb-2">
+                <thead><tr><th>Date/Heure</th><th>Référence</th><th>Service</th><th>Description</th><th>Action Corrective</th><th>Statut</th></tr></thead>
+                <tbody>
+                    {% for inc in snap.get('incidents', []) %}
+                    <tr><td>{{ inc.time_wat }}</td><td class="fw-bold">{{ inc.reference }}</td><td>{{ inc.service }}</td><td>{{ inc.description }}</td><td>{{ inc.action }}</td><td>{{ inc.status }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="6" class="text-center py-2">Aucun incident ni maintenance signalé sur cette période.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- SECTION 09 — NOTES & OBSERVATIONS DE QUART -->
+        <div class="sec-heading">SECTION 09 — NOTES &amp; OBSERVATIONS DE QUART</div>
+        <div class="doc-box mb-3">
+            <div class="doc-kv"><span>Observations générales</span><span>{{ obs.get('general') or doc.notes or '—' }}</span></div>
+            <div class="doc-kv"><span>Difficultés opérationnelles</span><span>{{ obs.get('difficulties') or '—' }}</span></div>
+            <div class="doc-kv"><span>Écarts financiers constatés</span><span>{{ obs.get('discrepancies') or 'Aucun' }}</span></div>
+            <div class="doc-kv"><span>Actions en attente</span><span>{{ obs.get('pending_actions') or '—' }}</span></div>
+            <div class="doc-kv"><span>Recommandations J+1</span><span>{{ obs.get('recommendations') or '—' }}</span></div>
+        </div>
+
+        {% if not doc.is_archived %}
+        <div class="obs-edit-panel p-3 border rounded mb-3 bg-light" style="font-family:sans-serif;">
+            <form method="post" action="{{ url_for('superadmin.operation_observations', rid=doc.id) }}" class="row g-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="col-12 small fw-bold text-dark">Éditer les observations de quart (verrouillé après archivage) :</div>
+                <div class="col-md-6"><input type="text" name="general" class="form-control form-control-sm" value="{{ obs.get('general') or doc.notes or '' }}" placeholder="Observations générales…"></div>
+                <div class="col-md-6"><input type="text" name="difficulties" class="form-control form-control-sm" value="{{ obs.get('difficulties') or '' }}" placeholder="Difficultés opérationnelles…"></div>
+                <div class="col-md-6"><input type="text" name="discrepancies" class="form-control form-control-sm" value="{{ obs.get('discrepancies') or '' }}" placeholder="Écarts financiers…"></div>
+                <div class="col-md-6"><input type="text" name="pending_actions" class="form-control form-control-sm" value="{{ obs.get('pending_actions') or '' }}" placeholder="Actions en attente…"></div>
+                <div class="col-md-9"><input type="text" name="recommendations" class="form-control form-control-sm" value="{{ obs.get('recommendations') or '' }}" placeholder="Recommandations pour le lendemain…"></div>
+                <div class="col-md-3"><button type="submit" class="btn btn-sm btn-dark w-100">Enregistrer notes</button></div>
+            </form>
+        </div>
+        {% endif %}
+
+        <!-- SECTION 10 — VISA & VALIDATION -->
+        <div class="sec-heading">SECTION 10 — VISA, VALIDATION &amp; PISTE D'AUDIT</div>
+        <div class="row g-3 mb-2">
+            <div class="col-md-4">
+                <div class="sig-box">
+                    <div><strong>Visa Opérateur</strong><br>{{ doc.operator_name or '—' }}</div>
+                    <div>Soumis : {{ doc.submitted_at|local_dt('%d/%m/%Y %H:%M') if doc.submitted_at else '—' }}</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="sig-box">
+                    <div><strong>Approbation Admin Général</strong><br>3M SERVICES — Omnisports</div>
+                    <div>Statut : {{ st_lbl }}</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="sig-box">
+                    <div><strong>Validation &amp; Archive Super Admin</strong><br>Réf. {{ doc.reference }}</div>
+                    <div>Validé : {{ doc.validated_at|local_dt('%d/%m/%Y %H:%M') if doc.validated_at else '—' }}<br>Archivé : {{ doc.archived_at|local_dt('%d/%m/%Y %H:%M') if doc.archived_at else '—' }}</div>
+                </div>
+            </div>
+        </div>
+
+        {% if history %}
+        <div class="small mt-2" style="color:#7A2E2E;">
+            <strong>Historique de validation :</strong>
+            {% for h in history %}
+            <div>• [{{ h.timestamp_wat }}] <strong>{{ h.event }}</strong> par {{ h.actor }} ({{ h.role }}) — {{ h.note }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Iconic 3M SERVICES Red Footer -->
+    <div class="doc-red-footer">
+        <div>3M SERVICES — Yaoundé – Nouvelle Route Omnisports, Cameroun</div>
+        <div>+237 691 78 64 47 · https://3mservice.shop · {{ doc.reference }}</div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

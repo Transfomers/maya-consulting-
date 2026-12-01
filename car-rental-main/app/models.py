@@ -1864,3 +1864,52 @@ class RentalRequest(db.Model):
         parts = [hood.name if hood else getattr(self, f'{side}_neighbourhood_text'), getattr(self, f'{side}_address'),
                  city.name if city else None]
         return ', '.join(p for p in parts if p) or '—'
+
+
+class DailyOperationReport(db.Model):
+    """Archived official Shift / Daily Operations document (3M-OPS-YYYY-MM-DD)."""
+    __tablename__ = 'daily_operation_report'
+
+    id = db.Column(db.Integer, primary_key=True)
+    reference = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    report_date = db.Column(db.Date, nullable=True, index=True)
+    report_type = db.Column(db.String(20), nullable=False, default='daily')  # 'daily' | 'shift'
+    shift_label = db.Column(db.String(80), nullable=False, default='Journée complète (00h00 – 23h59)')
+    timezone = db.Column(db.String(40), nullable=False, default='Africa/Douala')
+    agency_id = db.Column(db.Integer, db.ForeignKey('agency.id'), nullable=True, index=True)
+    agency_name = db.Column(db.String(120), default='3M SERVICES — Agence Omnisports, Yaoundé')
+    period_start = db.Column(db.DateTime, nullable=False, index=True)
+    period_end = db.Column(db.DateTime, nullable=False)
+    status = db.Column(db.String(30), nullable=False, default='GENERATED', index=True)
+    # Workflow states: DRAFT -> GENERATED -> PENDING_VALIDATION -> VALIDATED -> ARCHIVED
+    version = db.Column(db.Integer, nullable=False, default=1)
+    parent_report_id = db.Column(db.Integer, db.ForeignKey('daily_operation_report.id'), nullable=True)
+    is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    operator_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    operator_name = db.Column(db.String(120), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+    observations_json = db.Column(db.Text, nullable=False, default='{}')
+    snapshot_json = db.Column(db.Text, nullable=False, default='{}')
+    validation_history_json = db.Column(db.Text, nullable=False, default='[]')
+    rejection_reason = db.Column(db.Text, nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    submitted_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    validated_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    archived_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    closed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    submitted_at = db.Column(db.DateTime, nullable=True)
+    validated_at = db.Column(db.DateTime, nullable=True)
+    archived_at = db.Column(db.DateTime, nullable=True)
+    closed_at = db.Column(db.DateTime, nullable=True)
+
+    agency = db.relationship('Agency', foreign_keys=[agency_id])
+    operator = db.relationship('User', foreign_keys=[operator_id])
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+    submitted_by = db.relationship('User', foreign_keys=[submitted_by_id])
+    validated_by = db.relationship('User', foreign_keys=[validated_by_id])
+    archived_by = db.relationship('User', foreign_keys=[archived_by_id])
+    closed_by = db.relationship('User', foreign_keys=[closed_by_id])
+    parent_report = db.relationship('DailyOperationReport', remote_side=[id], foreign_keys=[parent_report_id])
+

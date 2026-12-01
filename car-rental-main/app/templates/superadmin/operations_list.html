@@ -1,0 +1,318 @@
+{% extends "superadmin/_layout.html" %}
+{% block title %}Rapports & Exploitation (3M-OPS){% endblock %}
+{% block content %}
+<div class="sa-head">
+    <div>
+        <h1 class="sa-title">Rapports &amp; Exploitation <span class="sa-badge">3M-OPS</span></h1>
+        <p class="sa-sub">Consolidation journalière, réconciliation financière, suivi parc/résidences/MUPOCAM/chat, validation et archivage officiel (Africa/Douala · UTC+1).</p>
+    </div>
+    {% if current_user.role == 'super_admin' %}
+    <a href="{{ url_for('superadmin.operations', export='csv', period=period_preset, agency_id=selected_agency_id or '') }}" class="btn btn-outline-dark btn-sm">
+        <i class="bi bi-download me-1"></i> Exporter Archive CSV
+    </a>
+    {% endif %}
+</div>
+
+<!-- Filtres de période en direct -->
+<form class="sa-filters mb-3" method="get">
+    <select name="period" class="form-select" onchange="if(this.value!=='custom') this.form.submit()">
+        <option value="today" {{ 'selected' if period_preset == 'today' }}>Aujourd'hui</option>
+        <option value="yesterday" {{ 'selected' if period_preset == 'yesterday' }}>Hier</option>
+        <option value="7d" {{ 'selected' if period_preset == '7d' }}>7 derniers jours</option>
+        <option value="month" {{ 'selected' if period_preset == 'month' }}>Mois en cours</option>
+        <option value="custom" {{ 'selected' if period_preset == 'custom' }}>Période personnalisée</option>
+    </select>
+    <input type="date" name="date_from" class="form-control" value="{{ date_from }}" aria-label="Du">
+    <input type="date" name="date_to" class="form-control" value="{{ date_to }}" aria-label="Au">
+    {% if current_user.role == 'super_admin' and agencies %}
+    <select name="agency_id" class="form-select">
+        <option value="">Toutes les agences</option>
+        {% for ag in agencies %}
+        <option value="{{ ag.id }}" {{ 'selected' if selected_agency_id == ag.id }}>{{ ag.name }}</option>
+        {% endfor %}
+    </select>
+    {% endif %}
+    <button class="btn btn-dark"><i class="bi bi-funnel"></i> Actualiser</button>
+</form>
+
+<!-- Bandeau KPI Temps Réel (calculé depuis les données réelles) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Total Facturé</div><div class="sa-kpi__value">{{ '{:,}'.format(live_kpis.get('total_invoiced', 0)|int).replace(',', ' ') }} F</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Encaissements Réels</div><div class="sa-kpi__value text-success">{{ '{:,}'.format(live_kpis.get('total_collected', 0)|int).replace(',', ' ') }} F</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Dépenses &amp; Remb.</div><div class="sa-kpi__value text-danger">{{ '{:,}'.format((live_kpis.get('total_expenses', 0) + live_kpis.get('total_refunds', 0))|int).replace(',', ' ') }} F</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Flux Net Caisse</div><div class="sa-kpi__value">{{ '{:,}'.format(live_kpis.get('net_cash_movement', 0)|int).replace(',', ' ') }} F</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Opérations / Résas</div><div class="sa-kpi__value">{{ live_kpis.get('total_operations', 0) }} / {{ live_kpis.get('total_reservations', 0) }}</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Parc (Loués / Dispo)</div><div class="sa-kpi__value">{{ live_kpis.get('fleet_rented', 0) }} / {{ live_kpis.get('fleet_available', 0) }}</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Résidences Occupées</div><div class="sa-kpi__value">{{ live_kpis.get('apartments_occupied', 0) }}/{{ live_kpis.get('apartments_total', 0) }} ({{ live_kpis.get('apartments_occupancy_pct', 0) }}%)</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="sa-kpi h-100"><div class="sa-kpi__label">Chat / Incidents Ouverts</div><div class="sa-kpi__value {{ 'is-alert' if live_kpis.get('open_incidents') }}">{{ live_kpis.get('chat_requests', 0) }} / {{ live_kpis.get('open_incidents', 0) }}</div></div>
+    </div>
+</div>
+
+{% if live_discrepancies %}
+<div class="alert alert-warning border-warning mb-4" style="border-radius:12px;">
+    <strong><i class="bi bi-exclamation-triangle-fill me-1"></i> Écarts / Points d'attention détectés sur la période :</strong>
+    <ul class="mb-0 mt-1 small">
+        {% for d in live_discrepancies %}<li>{{ d }}</li>{% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<!-- Génération manuelle d'un Rapport Journalier ou Quart (Shift) -->
+<div class="sa-card mb-4">
+    <h2 class="mb-3"><i class="bi bi-file-earmark-plus text-danger me-1"></i> Générer un Journal d'Exploitation / Rapport de Quart</h2>
+    <form method="post" action="{{ url_for('superadmin.operations_generate') }}" class="row g-3 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-3">
+            <label class="form-label" for="opDate">Date d'exploitation</label>
+            <input id="opDate" type="date" name="report_date" class="form-control" value="{{ today_str }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="opShift">Période / Quart</label>
+            <select id="opShift" name="shift_preset" class="form-select">
+                {% for k, v in shift_presets.items() %}
+                <option value="{{ k }}">{{ v[0] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="opActor">Opérateur responsable</label>
+            <input id="opActor" type="text" name="operator_name" class="form-control" value="{{ current_user.real_name or current_user.username }}">
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-brand w-100"><i class="bi bi-cpu me-1"></i> Générer &amp; Ouvrir</button>
+        </div>
+        <div class="col-12">
+            <input type="text" name="notes" class="form-control" placeholder="Observations initiales de quart / passation (facultatif)…">
+        </div>
+    </form>
+</div>
+
+<!-- Archive Historique Consultable -->
+<style>
+.ops-view-toggle {
+    display: inline-flex;
+    border: 1px solid #d0d5dd;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.ops-view-btn {
+    border: 0;
+    background: #ffffff;
+    color: #475467;
+    padding: 7px 14px;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+.ops-view-btn.is-active {
+    background: #0B1320;
+    color: #ffffff;
+}
+.ops-doc-card {
+    background: #ffffff;
+    border: 1px solid #e4e7ec;
+    border-top: 4px solid #E20713;
+    border-radius: 12px;
+    padding: 16px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.ops-doc-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(16, 24, 40, 0.08);
+}
+.ops-doc-card__ref {
+    font-family: "Courier New", Courier, monospace;
+    font-weight: 800;
+    font-size: .95rem;
+    color: #0B1320;
+}
+.ops-doc-card__title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    color: #9B1B1B;
+    font-size: .86rem;
+    font-weight: 700;
+}
+.ops-doc-card__kpis {
+    background: #FFF7F7;
+    border: 1px solid rgba(180, 58, 58, 0.25);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: .78rem;
+}
+</style>
+
+<div class="sa-card p-0">
+    <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="mb-0"><i class="bi bi-archive me-1 text-danger"></i> Archive Historique des Rapports ({{ reports|length }})</h2>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form class="d-flex flex-wrap gap-2" method="get">
+                <input type="search" name="q" class="form-control form-control-sm" style="width:160px;" value="{{ request.args.get('q', '') }}" placeholder="Réf. 3M-OPS-…">
+                <input type="search" name="operator" class="form-control form-control-sm" style="width:130px;" value="{{ request.args.get('operator', '') }}" placeholder="Opérateur…">
+                <select name="status" class="form-select form-select-sm" style="width:155px;">
+                    <option value="">Tous statuts</option>
+                    {% for k, v in status_labels.items() %}
+                    <option value="{{ k }}" {{ 'selected' if request.args.get('status') == k }}>{{ v[0] }}</option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-dark">Rechercher</button>
+            </form>
+            <!-- List / Grid View Toggle Pill -->
+            <div class="ops-view-toggle" role="group" aria-label="Mode d'affichage">
+                <button type="button" id="opsBtnList" class="ops-view-btn" title="Vue Liste" onclick="setOpsView('list')">
+                    <i class="bi bi-list-ul"></i>
+                </button>
+                <button type="button" id="opsBtnGrid" class="ops-view-btn is-active" title="Vue Grille Documents" onclick="setOpsView('grid')">
+                    <i class="bi bi-grid"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {% if reports %}
+    <!-- GRID VIEW (Document Cards) -->
+    <div id="opsGridView" class="p-3">
+        <div class="row g-3">
+            {% for row in reports %}
+            {% set r = row.report %}
+            {% set k = row.kpis %}
+            {% set st_lbl, st_cls = status_labels.get(r.status, (r.status, 'secondary')) %}
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="ops-doc-card">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="ops-doc-card__title">JOURNAL D'EXPLOITATION</div>
+                                <a href="{{ url_for('superadmin.operation_doc', rid=r.id) }}" class="ops-doc-card__ref text-decoration-none">{{ r.reference }}</a>
+                            </div>
+                            <span class="badge bg-{{ st_cls }}-subtle text-{{ st_cls }} border border-{{ st_cls }}-subtle">{{ st_lbl }}</span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <div><i class="bi bi-clock me-1"></i>{{ r.shift_label }}</div>
+                            <div><i class="bi bi-calendar3 me-1"></i>{{ r.period_start|local_dt('%d/%m/%Y %H:%M') }} → {{ r.period_end|local_dt('%H:%M') }}</div>
+                            <div><i class="bi bi-person-badge me-1"></i>{{ r.operator_name or 'Système' }} · v{{ r.version }}</div>
+                        </div>
+                        <div class="ops-doc-card__kpis mb-3">
+                            <div class="d-flex justify-content-between"><span>Encaissements :</span><strong>{{ '{:,}'.format(k.get('total_collected', 0)|int).replace(',', ' ') }} F</strong></div>
+                            <div class="d-flex justify-content-between"><span>Flux Net Caisse :</span><strong>{{ '{:,}'.format(k.get('net_cash_movement', 0)|int).replace(',', ' ') }} F</strong></div>
+                            <div class="d-flex justify-content-between"><span>Opérations / Chat :</span><strong>{{ k.get('total_operations', 0) }} / {{ k.get('chat_requests', 0) }}</strong></div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('superadmin.operation_doc', rid=r.id) }}" class="btn btn-sm btn-outline-dark flex-grow-1">
+                            <i class="bi bi-file-earmark-text me-1"></i>Ouvrir
+                        </a>
+                        <a href="{{ url_for('superadmin.operation_pdf', rid=r.id) }}" class="btn btn-sm btn-brand flex-grow-1">
+                            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- LIST VIEW (Table) -->
+    <div id="opsListView" class="table-responsive d-none">
+        <table class="sa-table">
+            <thead>
+                <tr>
+                    <th>Référence</th>
+                    <th>Quart / Date</th>
+                    <th>Opérateur</th>
+                    <th>Opérations / Chat</th>
+                    <th>Encaissements / Flux Net</th>
+                    <th>Statut</th>
+                    <th class="text-end">Document Officiel</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in reports %}
+                {% set r = row.report %}
+                {% set k = row.kpis %}
+                {% set st_lbl, st_cls = status_labels.get(r.status, (r.status, 'secondary')) %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('superadmin.operation_doc', rid=r.id) }}" class="fw-bold text-dark text-decoration-none font-monospace">
+                            {{ r.reference }}
+                        </a>
+                        <div class="sa-muted">v{{ r.version }} · {{ 'Journalier' if r.report_type == 'daily' else 'Quart' }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold">{{ r.shift_label }}</div>
+                        <div class="sa-muted">{{ r.period_start|local_dt('%d/%m/%Y %H:%M') }} → {{ r.period_end|local_dt('%H:%M') }}</div>
+                    </td>
+                    <td>{{ r.operator_name or '—' }}</td>
+                    <td>
+                        <span class="fw-semibold">{{ k.get('total_operations', 0) }}</span> op. ·
+                        <span class="sa-muted">{{ k.get('chat_requests', 0) }} chat</span>
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">{{ '{:,}'.format(k.get('total_collected', 0)|int).replace(',', ' ') }} FCFA</div>
+                        <div class="sa-muted">Net : {{ '{:,}'.format(k.get('net_cash_movement', 0)|int).replace(',', ' ') }} F</div>
+                    </td>
+                    <td>
+                        <span class="badge bg-{{ st_cls }}-subtle text-{{ st_cls }} border border-{{ st_cls }}-subtle">{{ st_lbl }}</span>
+                        {% if row.discrepancies %}<div class="small text-warning fw-semibold mt-1"><i class="bi bi-exclamation-triangle"></i> {{ row.discrepancies|length }} écart(s)</div>{% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('superadmin.operation_doc', rid=r.id) }}" class="btn btn-sm btn-outline-dark me-1">
+                            <i class="bi bi-file-earmark-text me-1"></i>Ouvrir
+                        </a>
+                        <a href="{{ url_for('superadmin.operation_pdf', rid=r.id) }}" class="btn btn-sm btn-brand">
+                            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="sa-empty">Aucun rapport d'exploitation dans l'archive. Utilisez le formulaire ci-dessus pour générer le premier journal d'exploitation.</div>
+    {% endif %}
+</div>
+<script>
+function setOpsView(mode) {
+    const grid = document.getElementById('opsGridView');
+    const list = document.getElementById('opsListView');
+    const btnGrid = document.getElementById('opsBtnGrid');
+    const btnList = document.getElementById('opsBtnList');
+    if (!grid || !list) return;
+    const isGrid = mode !== 'list';
+    grid.classList.toggle('d-none', !isGrid);
+    list.classList.toggle('d-none', isGrid);
+    btnGrid.classList.toggle('is-active', isGrid);
+    btnList.classList.toggle('is-active', !isGrid);
+    try { localStorage.setItem('3m_ops_archive_view', isGrid ? 'grid' : 'list'); } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', function () {
+    try {
+        const saved = localStorage.getItem('3m_ops_archive_view');
+        if (saved === 'list' || saved === 'grid') setOpsView(saved);
+    } catch (e) {}
+});
+</script>
+{% endblock %}
