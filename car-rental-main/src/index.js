@@ -14,5 +14,5 @@ root.render(
   </ErrorBoundary>
 );
 
-// Unregister previous service worker to ensure all updates load instantly
-serviceWorkerRegistration.unregister();
+// Register PWA service worker for standalone WebAPK installation (no browser shortcut badge)
+serviceWorkerRegistration.register();
