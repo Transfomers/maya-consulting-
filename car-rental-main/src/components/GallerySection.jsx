@@ -20,21 +20,21 @@ const GALLERY_VEHICLES = [
     name: "Toyota Land Cruiser Prado VIP",
     cat: "suv",
     views: [
-      { labelFr: "Face avant VIP", labelEn: "Front view", src: "/images/cars/flotte/prado-vip-front.webp" },
+      { labelFr: "Face avant VIP", labelEn: "Front view", src: "/images/cars/toyota-prado-txl-front.webp" },
       { labelFr: "Angle 4x4", labelEn: "4x4 angle", src: "/images/cars/flotte/prado-offroad-front.webp" },
       { labelFr: "Profil latéral", labelEn: "Side profile", src: "/images/cars/flotte/prado-side.webp" },
-      { labelFr: "Vue 3/4", labelEn: "3/4 view", src: "/images/cars/flotte/prado.webp" }
+      { labelFr: "Face arrière", labelEn: "Rear view", src: "/images/cars/toyota-prado-rear.webp" }
     ]
   },
   {
     id: "berline-vip",
-    name: "Berline Executive VIP",
+    name: "Berline Toyota Prestige",
     cat: "berline",
     views: [
-      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/berline-front.webp" },
+      { labelFr: "Face avant HD", labelEn: "Front HD", src: "/images/cars/toyota-camry-front.webp" },
+      { labelFr: "Angle avant", labelEn: "Front angle", src: "/images/cars/flotte/berline-front.webp" },
       { labelFr: "Face arrière", labelEn: "Rear view", src: "/images/cars/flotte/berline-rear.webp" },
-      { labelFr: "Intérieur VIP", labelEn: "VIP interior", src: "/images/cars/flotte/berline-interior.webp" },
-      { labelFr: "Vue 3/4", labelEn: "3/4 view", src: "/images/cars/flotte/berline.webp" }
+      { labelFr: "Intérieur VIP", labelEn: "VIP interior", src: "/images/cars/flotte/berline-interior.webp" }
     ]
   },
   {
@@ -86,7 +86,8 @@ const GALLERY_VEHICLES = [
     name: "Toyota Land Cruiser V8",
     cat: "suv",
     views: [
-      { labelFr: "Vue principale", labelEn: "Main view", src: "/images/cars/flotte/landcruiser.webp" }
+      { labelFr: "Vue principale HD", labelEn: "Main HD view", src: "/images/cars/toyota-landcruiser-v8-black.webp" },
+      { labelFr: "Land Cruiser LC300", labelEn: "LC300 view", src: "/images/cars/toyota-lc300.webp" }
     ]
   }
 ];

@@ -1,4 +1,4 @@
-// Catalogue 3M SERVICES (flyer officiel « Location Automobile ») — affiché si l'API est injoignable.
+// Catalogue 3M SERVICES (flyer officiel « Location Automobile ») — photos haute résolution uniquement.
 // altPrice : second tarif journalier indiqué sur le flyer.
 export const CARS_CATALOGUE = [
   {
@@ -12,10 +12,11 @@ export const CARS_CATALOGUE = [
     "pricePerDay": 130000,
     "seats": "7 places",
     "status": "Disponible",
-    "img": "/images/cars/flotte/landcruiser.webp",
-    "image": "/images/cars/flotte/landcruiser.webp",
+    "img": "/images/cars/toyota-landcruiser-v8-black.webp",
+    "image": "/images/cars/toyota-landcruiser-v8-black.webp",
     "photos": [
-      "/images/cars/flotte/landcruiser.webp"
+      "/images/cars/toyota-landcruiser-v8-black.webp",
+      "/images/cars/toyota-lc300.webp"
     ],
     "isPromo": false,
     "description": "Toyota Land Cruiser — 130 000 & 150 000 FCFA / jour.",
@@ -32,10 +33,13 @@ export const CARS_CATALOGUE = [
     "pricePerDay": 100000,
     "seats": "7 places",
     "status": "Disponible",
-    "img": "/images/cars/flotte/prado.webp",
-    "image": "/images/cars/flotte/prado.webp",
+    "img": "/images/cars/toyota-prado-txl-front.webp",
+    "image": "/images/cars/toyota-prado-txl-front.webp",
     "photos": [
-      "/images/cars/flotte/prado.webp"
+      "/images/cars/toyota-prado-txl-front.webp",
+      "/images/cars/flotte/prado-offroad-front.webp",
+      "/images/cars/flotte/prado-side.webp",
+      "/images/cars/toyota-prado-rear.webp"
     ],
     "isPromo": false,
     "description": "Toyota Prado — 100 000 & 120 000 FCFA / jour.",
@@ -52,10 +56,14 @@ export const CARS_CATALOGUE = [
     "pricePerDay": 70000,
     "seats": "5 places",
     "status": "Disponible",
-    "img": "/images/cars/flotte/pickup-bleu.webp",
-    "image": "/images/cars/flotte/pickup-bleu.webp",
+    "img": "/images/cars/flotte/pickup-bleu-front.webp",
+    "image": "/images/cars/flotte/pickup-bleu-front.webp",
     "photos": [
-      "/images/cars/flotte/pickup-bleu.webp"
+      "/images/cars/flotte/pickup-bleu-front.webp",
+      "/images/cars/flotte/pickup-bleu-side.webp",
+      "/images/cars/flotte/pickup-bleu-rear.webp",
+      "/images/cars/flotte/pickup-bleu-interior.webp",
+      "/images/cars/flotte/pickup-bleu-dashboard.webp"
     ],
     "isPromo": false,
     "description": "Pickup Bleu (Urbain) — 70 000 FCFA / jour."
@@ -71,10 +79,14 @@ export const CARS_CATALOGUE = [
     "pricePerDay": 70000,
     "seats": "5 places",
     "status": "Disponible",
-    "img": "/images/cars/flotte/pickup-toyota.webp",
-    "image": "/images/cars/flotte/pickup-toyota.webp",
+    "img": "/images/cars/flotte/pickup-toyota-front.webp",
+    "image": "/images/cars/flotte/pickup-toyota-front.webp",
     "photos": [
-      "/images/cars/flotte/pickup-toyota.webp"
+      "/images/cars/flotte/pickup-toyota-front.webp",
+      "/images/cars/flotte/pickup-toyota-side.webp",
+      "/images/cars/flotte/pickup-toyota-rear.webp",
+      "/images/cars/flotte/pickup-toyota-interior.webp",
+      "/images/cars/flotte/pickup-toyota-dashboard.webp"
     ],
     "isPromo": false,
     "description": "Pickup Toyota — 70 000 FCFA / jour."
@@ -90,11 +102,13 @@ export const CARS_CATALOGUE = [
     "pricePerDay": 60000,
     "seats": "5 places",
     "status": "Disponible",
-    "img": "/images/cars/flotte/berline-carte.webp",
-    "image": "/images/cars/flotte/berline-carte.webp",
+    "img": "/images/cars/toyota-camry-front.webp",
+    "image": "/images/cars/toyota-camry-front.webp",
     "photos": [
-      "/images/cars/flotte/berline-carte.webp",
-      "/images/cars/flotte/berline.webp"
+      "/images/cars/toyota-camry-front.webp",
+      "/images/cars/flotte/berline-front.webp",
+      "/images/cars/flotte/berline-rear.webp",
+      "/images/cars/flotte/berline-interior.webp"
     ],
     "isPromo": false,
     "description": "Berline Toyota — 60 000 FCFA / jour."
