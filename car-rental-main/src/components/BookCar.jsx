@@ -398,12 +398,14 @@ function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, o
     });
   };
 
+  const isCompact = open || Boolean(query && query.trim());
+
   return (
     <div className="book-mob__split-wrap" ref={wrapRef}>
-      <div className="book-mob__split-box">
-        <label htmlFor={id} className="book-mob__addon">
+      <div className={`book-mob__split-box ${isCompact ? "is-compact" : ""}`}>
+        <label htmlFor={id} className="book-mob__addon" title={addonLabel} aria-label={addonLabel}>
           <i className="fa-solid fa-location-dot"></i>
-          <span>{addonLabel}</span>
+          <span className="book-mob__addon-text">{addonLabel}</span>
         </label>
         <input
           id={id}
@@ -800,10 +802,10 @@ function BookCar() {
 
               {/* Pick-up Date + Time */}
               <div className="book-mob__dt-row">
-                <div className="book-mob__split-box book-mob__dt-date">
-                  <span className="book-mob__addon">
+                <div className={`book-mob__split-box book-mob__dt-date ${pickDate ? "is-compact" : ""}`}>
+                  <span className="book-mob__addon" title={L("Départ", "Pick-up")}>
                     <i className="fa-regular fa-calendar"></i>
-                    <span>{L("Départ", "Pick-up")}</span>
+                    <span className="book-mob__addon-text">{L("Départ", "Pick-up")}</span>
                   </span>
                   <input
                     type="date"
@@ -833,10 +835,10 @@ function BookCar() {
 
               {/* Drop-off Date + Time */}
               <div className="book-mob__dt-row">
-                <div className="book-mob__split-box book-mob__dt-date">
-                  <span className="book-mob__addon">
+                <div className={`book-mob__split-box book-mob__dt-date ${dropDate ? "is-compact" : ""}`}>
+                  <span className="book-mob__addon" title={L("Retour", "Drop-off")}>
                     <i className="fa-regular fa-calendar"></i>
-                    <span>{L("Retour", "Drop-off")}</span>
+                    <span className="book-mob__addon-text">{L("Retour", "Drop-off")}</span>
                   </span>
                   <input
                     type="date"

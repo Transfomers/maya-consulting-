@@ -768,6 +768,34 @@ body.dark-mode .bc-modal__grid input {
     font-size: 1.15rem;
   }
 
+  /* Collapse addon text down to icon-only once user types, focuses, or selects a value */
+  .book-mob__split-box.is-compact .book-mob__addon,
+  .book-mob__split-box:focus-within .book-mob__addon {
+    padding: 0 1rem;
+    gap: 0;
+  }
+
+  .book-mob__split-box.is-compact .book-mob__addon i,
+  .book-mob__split-box:focus-within .book-mob__addon i {
+    color: #E20713;
+    font-size: 1.35rem;
+  }
+
+  .book-mob__split-box.is-compact .book-mob__addon-text,
+  .book-mob__split-box:focus-within .book-mob__addon-text {
+    display: none;
+  }
+
+  @media (max-width: 420px) {
+    .book-mob__dt-date .book-mob__addon {
+      padding: 0 0.9rem;
+      gap: 0;
+    }
+    .book-mob__dt-date .book-mob__addon-text {
+      display: none;
+    }
+  }
+
   .book-mob__split-trigger,
   .book-mob__split-input {
     flex: 1;
