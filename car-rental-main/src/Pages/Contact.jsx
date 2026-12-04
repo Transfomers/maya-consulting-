@@ -1,21 +1,31 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Footer from "../components/Footer";
 import HeroPages from "../components/HeroPages";
 import { useTranslation } from "../context/LanguageContext";
 import { getCurrentClient } from "../utils/customerAccounts";
 import { postContact, queueContact, flushPendingContacts } from "../utils/pendingContacts";
+import { loadFormDraft, saveFormDraft, clearFormDraft } from "../utils/formDraft";
 
 function Contact() {
   const { lang } = useTranslation();
   const isFr = lang === "fr";
   const currentClient = getCurrentClient();
 
-  const [formData, setFormData] = useState({
-    name: currentClient?.name || "",
-    phone: currentClient?.phone || "",
-    email: currentClient?.email || "",
-    message: ""
+  const [formData, setFormData] = useState(() => {
+    const draft = loadFormDraft("contact_form_v1");
+    return {
+      name: draft?.name || currentClient?.name || "",
+      phone: draft?.phone || currentClient?.phone || "",
+      email: draft?.email || currentClient?.email || "",
+      message: draft?.message || ""
+    };
   });
+
+  useEffect(() => {
+    if (formData.name || formData.phone || formData.email || formData.message) {
+      saveFormDraft("contact_form_v1", formData);
+    }
+  }, [formData]);
   const [isSending, setIsSending] = useState(false);
   const [submitState, setSubmitState] = useState(null); // { type: 'success'|'error', text: string, whatsappUrl?: string }
 
@@ -104,6 +114,7 @@ function Contact() {
           : "Your request has been sent to the 3M SERVICES concierge! An advisor will reply in this chat or contact you using the details you provided.",
         whatsappUrl
       });
+      clearFormDraft("contact_form_v1");
       setFormData((prev) => ({ ...prev, message: "" }));
       flushPendingContacts();
       // Ouvre la discussion : le client voit sa demande et reçoit les réponses au même endroit

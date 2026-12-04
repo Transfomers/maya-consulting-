@@ -6,6 +6,7 @@ import { useTranslation } from "../context/LanguageContext";
 import { CARS_CATALOGUE } from "../data/carsCatalogue";
 import { getCurrentClient, saveOrderAndCustomerAccount } from "../utils/customerAccounts";
 import { getStoredVisitorProfile } from "../utils/visitorRecognition";
+import { loadFormDraft, saveFormDraft, clearFormDraft } from "../utils/formDraft";
 import "../styles/RentalBooking.css";
 
 const EMPTY_PLACE = { cityId: "", districtId: "", neighbourhoodId: null, neighbourhoodText: "", address: "" };
@@ -467,30 +468,60 @@ function BookCar() {
   const [options, setOptions] = useState(null);
   const [catalogue, setCatalogue] = useState(CARS_CATALOGUE);
 
-  const [tripType, setTripType] = useState("round_trip"); // "one_way" | "round_trip"
-  const [vehicleKey, setVehicleKey] = useState("");
-  const [pickup, setPickup] = useState(EMPTY_PLACE);
-  const [destination, setDestination] = useState(EMPTY_PLACE);
+  // Restore in-progress booking draft for up to 1 hour if client left and came back
+  const initialDraft = useRef(loadFormDraft("book_car_v1"));
+
+  const [tripType, setTripType] = useState(() => initialDraft.current?.tripType || "round_trip"); // "one_way" | "round_trip"
+  const [vehicleKey, setVehicleKey] = useState(() => initialDraft.current?.vehicleKey || "");
+  const [pickup, setPickup] = useState(() => initialDraft.current?.pickup || EMPTY_PLACE);
+  const [destination, setDestination] = useState(() => initialDraft.current?.destination || EMPTY_PLACE);
   const [openPop, setOpenPop] = useState(null); // "pickup" | "dest" | null
-  const [pickDate, setPickDate] = useState("");
-  const [pickTime, setPickTime] = useState("09:00");
-  const [dropDate, setDropDate] = useState("");
-  const [dropTime, setDropTime] = useState("18:00");
+  const [pickDate, setPickDate] = useState(() => initialDraft.current?.pickDate || "");
+  const [pickTime, setPickTime] = useState(() => initialDraft.current?.pickTime || "09:00");
+  const [dropDate, setDropDate] = useState(() => initialDraft.current?.dropDate || "");
+  const [dropTime, setDropTime] = useState(() => initialDraft.current?.dropTime || "18:00");
 
   const [formError, setFormError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [contact, setContact] = useState({
-    name: client?.name || "",
-    phone: client?.phone || "",
-    email: client?.email || "",
-    notes: ""
-  });
+  const [contact, setContact] = useState(() => ({
+    name: initialDraft.current?.contact?.name || client?.name || "",
+    phone: initialDraft.current?.contact?.phone || client?.phone || "",
+    email: initialDraft.current?.contact?.email || client?.email || "",
+    notes: initialDraft.current?.contact?.notes || ""
+  }));
   const [modalError, setModalError] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(null);
 
   const requestKey = useRef(newKey());
   const wantedCar = useRef(sessionStorage.getItem("selected_booking_car"));
+
+  // Auto-save form draft (1-hour session TTL) whenever any field changes
+  useEffect(() => {
+    const hasProgress = Boolean(
+      vehicleKey ||
+      pickup.cityId ||
+      pickup.neighbourhoodText ||
+      destination.cityId ||
+      destination.neighbourhoodText ||
+      pickDate ||
+      dropDate ||
+      contact.notes
+    );
+    if (hasProgress && !done) {
+      saveFormDraft("book_car_v1", {
+        tripType,
+        vehicleKey,
+        pickup,
+        destination,
+        pickDate,
+        pickTime,
+        dropDate,
+        dropTime,
+        contact
+      });
+    }
+  }, [tripType, vehicleKey, pickup, destination, pickDate, pickTime, dropDate, dropTime, contact, done]);
 
   useEffect(() => {
     const onAuth = (e) => {
@@ -764,6 +795,7 @@ function BookCar() {
         `Bonjour 3M SERVICES,\nType : ${isRoundTrip ? "Aller-retour" : "Aller simple"}\n• Véhicule : ${selectedVehicle?.name}\n• Prise en charge : ${pickStr} (${pickDate} ${pickTime})\n• Destination : ${destStr}${isRoundTrip ? `\n• Retour : ${effectiveDropDate} ${dropTime}` : ""}\n• Nom : ${contact.name}\n• Tél : ${contact.phone}\n• Réf : ${refCode}`;
 
       setDone({ reference: refCode, estimate: serverEstimate, summary: waText });
+      clearFormDraft("book_car_v1");
       requestKey.current = newKey();
     } catch (_) {
       setModalError(L("Connexion impossible. Réessayez ou contactez-nous sur WhatsApp.", "Connection failed. Please retry or use WhatsApp."));
