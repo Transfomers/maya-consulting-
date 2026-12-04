@@ -1,35 +1,124 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "../context/LanguageContext";
 import "./GallerySection.css";
 
-const GALLERY_ITEMS = [
-  { id: "g1", src: "/images/cars/flotte/prado-vip-front.webp", title: "Toyota Land Cruiser Prado VIP", cat: "suv" },
-  { id: "g2", src: "/images/cars/flotte/range-rover-front.webp", title: "Range Rover Prestige", cat: "suv" },
-  { id: "g3", src: "/images/cars/flotte/landcruiser.webp", title: "Toyota Land Cruiser V8", cat: "suv" },
-  { id: "g4", src: "/images/cars/flotte/prado-offroad-front.webp", title: "Toyota Prado 4x4", cat: "suv" },
-  { id: "g5", src: "/images/cars/flotte/berline-front.webp", title: "Berline Executive VIP", cat: "berline" },
-  { id: "g6", src: "/images/cars/flotte/pickup-toyota-front.webp", title: "Toyota Hilux Pick-up 4x4", cat: "berline" },
-  { id: "g7", src: "/images/cars/flotte/pickup-bleu-front.webp", title: "Pick-up 4x4 Double Cabine", cat: "berline" },
-  { id: "g8", src: "/images/cars/flotte/lc79-front.webp", title: "Toyota Land Cruiser 79", cat: "berline" },
-  { id: "g9", src: "/images/cars/flotte/hiace-front.webp", title: "Toyota Hiace VIP", cat: "suv" },
-  { id: "g10", src: "/images/cars/flotte/range-rover-interior.webp", title: "Intérieur Cuir Prestige", cat: "interior" },
-  { id: "g11", src: "/images/cars/flotte/berline-interior.webp", title: "Habitacle Berline VIP", cat: "interior" },
-  { id: "g12", src: "/images/cars/flotte/pickup-toyota-interior.webp", title: "Poste de Conduite 4x4", cat: "interior" },
+const GALLERY_VEHICLES = [
+  {
+    id: "range-rover",
+    name: "Range Rover Prestige",
+    cat: "suv",
+    views: [
+      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/range-rover-front.webp" },
+      { labelFr: "Vue studio", labelEn: "Studio angle", src: "/images/cars/flotte/range-rover-studio.webp" },
+      { labelFr: "Intérieur cuir", labelEn: "Leather interior", src: "/images/cars/flotte/range-rover-interior.webp" },
+      { labelFr: "Tableau de bord", labelEn: "Dashboard", src: "/images/cars/flotte/range-rover-dashboard.webp" }
+    ]
+  },
+  {
+    id: "prado-vip",
+    name: "Toyota Land Cruiser Prado VIP",
+    cat: "suv",
+    views: [
+      { labelFr: "Face avant VIP", labelEn: "Front view", src: "/images/cars/flotte/prado-vip-front.webp" },
+      { labelFr: "Angle 4x4", labelEn: "4x4 angle", src: "/images/cars/flotte/prado-offroad-front.webp" },
+      { labelFr: "Profil latéral", labelEn: "Side profile", src: "/images/cars/flotte/prado-side.webp" },
+      { labelFr: "Vue 3/4", labelEn: "3/4 view", src: "/images/cars/flotte/prado.webp" }
+    ]
+  },
+  {
+    id: "berline-vip",
+    name: "Berline Executive VIP",
+    cat: "berline",
+    views: [
+      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/berline-front.webp" },
+      { labelFr: "Face arrière", labelEn: "Rear view", src: "/images/cars/flotte/berline-rear.webp" },
+      { labelFr: "Intérieur VIP", labelEn: "VIP interior", src: "/images/cars/flotte/berline-interior.webp" },
+      { labelFr: "Vue 3/4", labelEn: "3/4 view", src: "/images/cars/flotte/berline.webp" }
+    ]
+  },
+  {
+    id: "pickup-toyota",
+    name: "Toyota Hilux Pick-up 4x4",
+    cat: "pickup",
+    views: [
+      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/pickup-toyota-front.webp" },
+      { labelFr: "Profil latéral", labelEn: "Side profile", src: "/images/cars/flotte/pickup-toyota-side.webp" },
+      { labelFr: "Face arrière", labelEn: "Rear view", src: "/images/cars/flotte/pickup-toyota-rear.webp" },
+      { labelFr: "Intérieur", labelEn: "Interior", src: "/images/cars/flotte/pickup-toyota-interior.webp" },
+      { labelFr: "Tableau de bord", labelEn: "Dashboard", src: "/images/cars/flotte/pickup-toyota-dashboard.webp" }
+    ]
+  },
+  {
+    id: "pickup-bleu",
+    name: "Pick-up 4x4 Double Cabine",
+    cat: "pickup",
+    views: [
+      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/pickup-bleu-front.webp" },
+      { labelFr: "Profil latéral", labelEn: "Side profile", src: "/images/cars/flotte/pickup-bleu-side.webp" },
+      { labelFr: "Face arrière", labelEn: "Rear view", src: "/images/cars/flotte/pickup-bleu-rear.webp" },
+      { labelFr: "Intérieur", labelEn: "Interior", src: "/images/cars/flotte/pickup-bleu-interior.webp" },
+      { labelFr: "Tableau de bord", labelEn: "Dashboard", src: "/images/cars/flotte/pickup-bleu-dashboard.webp" }
+    ]
+  },
+  {
+    id: "lc79",
+    name: "Toyota Land Cruiser 79",
+    cat: "pickup",
+    views: [
+      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/lc79-front.webp" },
+      { labelFr: "Profil latéral", labelEn: "Side profile", src: "/images/cars/flotte/lc79-side.webp" },
+      { labelFr: "Benne / Arrière", labelEn: "Cargo bed", src: "/images/cars/flotte/lc79-bed.webp" },
+      { labelFr: "Intérieur", labelEn: "Interior", src: "/images/cars/flotte/lc79-interior.webp" }
+    ]
+  },
+  {
+    id: "hiace-vip",
+    name: "Toyota Hiace VIP",
+    cat: "suv",
+    views: [
+      { labelFr: "Face avant", labelEn: "Front view", src: "/images/cars/flotte/hiace-front.webp" },
+      { labelFr: "Face arrière", labelEn: "Rear view", src: "/images/cars/flotte/hiace-rear.webp" }
+    ]
+  },
+  {
+    id: "landcruiser-v8",
+    name: "Toyota Land Cruiser V8",
+    cat: "suv",
+    views: [
+      { labelFr: "Vue principale", labelEn: "Main view", src: "/images/cars/flotte/landcruiser.webp" }
+    ]
+  }
 ];
 
 function GallerySection() {
   const { lang } = useTranslation();
+  const location = useLocation();
   const isFr = lang !== "en";
   const [filter, setFilter] = useState("all");
-  const [lightboxIdx, setLightboxIdx] = useState(null);
+  const [activeAngles, setActiveAngles] = useState({});
+  const [modalVehicle, setModalVehicle] = useState(null);
+  const [modalViewIdx, setModalViewIdx] = useState(0);
 
-  const visible = filter === "all" ? GALLERY_ITEMS : GALLERY_ITEMS.filter((i) => i.cat === filter);
+  useEffect(() => {
+    if (location.hash === "#galerie") {
+      setTimeout(() => {
+        document.getElementById("galerie")?.scrollIntoView({ behavior: "smooth" });
+      }, 120);
+    }
+  }, [location.hash]);
 
-  const openLightbox = (idx) => setLightboxIdx(idx);
-  const closeLightbox = () => setLightboxIdx(null);
-  const stepLightbox = (dir) => {
-    if (lightboxIdx === null) return;
-    setLightboxIdx((lightboxIdx + dir + visible.length) % visible.length);
+  const visible = filter === "all" ? GALLERY_VEHICLES : GALLERY_VEHICLES.filter((v) => v.cat === filter);
+
+  const openModal = (vehicle, idx = 0) => {
+    setModalVehicle(vehicle);
+    setModalViewIdx(idx);
+  };
+
+  const stepModal = (dir) => {
+    if (!modalVehicle) return;
+    const len = modalVehicle.views.length;
+    setModalViewIdx((modalViewIdx + dir + len) % len);
   };
 
   return (
@@ -37,23 +126,23 @@ function GallerySection() {
       <div className="container">
         <div className="m3-gallery__head">
           <span className="m3-gallery__badge">
-            <i className="fa-solid fa-camera"></i> {isFr ? "GALERIE PHOTOS" : "PHOTO GALLERY"}
+            <i className="fa-solid fa-camera"></i> {isFr ? "GALERIE PHOTOS — ANGLES & INTÉRIEURS" : "PHOTO GALLERY — ANGLES & INTERIORS"}
           </span>
           <h2 className="m3-gallery__title">
             {isFr ? "Galerie 3M SERVICES" : "3M SERVICES Gallery"}
           </h2>
           <p className="m3-gallery__sub">
             {isFr
-              ? "Découvrez nos véhicules VIP révisés et prêts pour vos déplacements à Yaoundé, Douala et partout au Cameroun."
-              : "Explore our maintained VIP fleet ready for your trips in Yaoundé, Douala, and across Cameroon."}
+              ? "Inspectez chaque véhicule de notre flotte sous tous ses angles (avant, profil, arrière, intérieur et tableau de bord)."
+              : "Inspect every vehicle in our fleet from every angle (front, side, rear, interior, and dashboard)."}
           </p>
 
           <div className="m3-gallery__filters" role="tablist" aria-label={isFr ? "Catégories galerie" : "Gallery categories"}>
             {[
-              { key: "all", fr: "Tout voir", en: "All" },
+              { key: "all", fr: "Toute la flotte", en: "All fleet" },
               { key: "suv", fr: "SUV & 4x4 VIP", en: "VIP SUVs & 4x4" },
-              { key: "berline", fr: "Berlines & Pick-up", en: "Sedans & Pickups" },
-              { key: "interior", fr: "Intérieurs", en: "Interiors" },
+              { key: "berline", fr: "Berlines", en: "Sedans" },
+              { key: "pickup", fr: "Pick-up & Utilitaires", en: "Pickups & Utility" }
             ].map((tab) => (
               <button
                 key={tab.key}
@@ -61,7 +150,7 @@ function GallerySection() {
                 role="tab"
                 aria-selected={filter === tab.key}
                 className={`m3-gallery__tab ${filter === tab.key ? "is-active" : ""}`}
-                onClick={() => { setFilter(tab.key); setLightboxIdx(null); }}
+                onClick={() => setFilter(tab.key)}
               >
                 {isFr ? tab.fr : tab.en}
               </button>
@@ -69,52 +158,95 @@ function GallerySection() {
           </div>
         </div>
 
-        <div className="m3-gallery__grid">
-          {visible.map((item, idx) => (
-            <button
-              key={item.id}
-              type="button"
-              className="m3-gallery__card"
-              onClick={() => openLightbox(idx)}
-              aria-label={item.title}
-            >
-              <img src={item.src} alt={item.title} loading="lazy" />
-              <div className="m3-gallery__overlay">
-                <span>{item.title}</span>
-                <i className="fa-solid fa-expand"></i>
+        <div className="m3-gallery__vehicles-grid">
+          {visible.map((v) => {
+            const curIdx = activeAngles[v.id] || 0;
+            const curView = v.views[curIdx] || v.views[0];
+            return (
+              <div key={v.id} className="m3-gallery__vcard">
+                <button
+                  type="button"
+                  className="m3-gallery__vmedia"
+                  onClick={() => openModal(v, curIdx)}
+                  aria-label={`${v.name} — ${isFr ? curView.labelFr : curView.labelEn}`}
+                >
+                  <img src={curView.src} alt={`${v.name} — ${isFr ? curView.labelFr : curView.labelEn}`} loading="lazy" />
+                  <span className="m3-gallery__vcount">
+                    <i className="fa-solid fa-images"></i> {v.views.length} {isFr ? "vues" : "views"}
+                  </span>
+                  <span className="m3-gallery__vexpand"><i className="fa-solid fa-expand"></i></span>
+                </button>
+
+                <div className="m3-gallery__vbody">
+                  <div className="m3-gallery__vtitle">{v.name}</div>
+                  <div className="m3-gallery__vangle-pills">
+                    {v.views.map((vw, idx) => (
+                      <button
+                        key={`${v.id}-${idx}`}
+                        type="button"
+                        className={`m3-gallery__vpill ${idx === curIdx ? "is-active" : ""}`}
+                        onClick={() => setActiveAngles((prev) => ({ ...prev, [v.id]: idx }))}
+                      >
+                        {isFr ? vw.labelFr : vw.labelEn}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
-      {lightboxIdx !== null && visible[lightboxIdx] && (
-        <div className="m3-gallery__lightbox" role="dialog" aria-modal="true" onClick={closeLightbox}>
-          <button type="button" className="m3-gallery__lb-close" onClick={closeLightbox} aria-label={isFr ? "Fermer" : "Close"}>
+      {modalVehicle && modalVehicle.views[modalViewIdx] && (
+        <div className="m3-gallery__lightbox" role="dialog" aria-modal="true" onClick={() => setModalVehicle(null)}>
+          <button type="button" className="m3-gallery__lb-close" onClick={() => setModalVehicle(null)} aria-label={isFr ? "Fermer" : "Close"}>
             &times;
           </button>
-          <button
-            type="button"
-            className="m3-gallery__lb-nav is-prev"
-            onClick={(e) => { e.stopPropagation(); stepLightbox(-1); }}
-            aria-label={isFr ? "Précédent" : "Previous"}
-          >
-            <i className="fa-solid fa-chevron-left"></i>
-          </button>
+          {modalVehicle.views.length > 1 && (
+            <button
+              type="button"
+              className="m3-gallery__lb-nav is-prev"
+              onClick={(e) => { e.stopPropagation(); stepModal(-1); }}
+              aria-label={isFr ? "Angle précédent" : "Previous angle"}
+            >
+              <i className="fa-solid fa-chevron-left"></i>
+            </button>
+          )}
           <div className="m3-gallery__lb-content" onClick={(e) => e.stopPropagation()}>
-            <img src={visible[lightboxIdx].src} alt={visible[lightboxIdx].title} />
+            <img
+              src={modalVehicle.views[modalViewIdx].src}
+              alt={`${modalVehicle.name} — ${isFr ? modalVehicle.views[modalViewIdx].labelFr : modalVehicle.views[modalViewIdx].labelEn}`}
+            />
             <div className="m3-gallery__lb-caption">
-              {visible[lightboxIdx].title} ({lightboxIdx + 1} / {visible.length})
+              {modalVehicle.name} · {isFr ? modalVehicle.views[modalViewIdx].labelFr : modalVehicle.views[modalViewIdx].labelEn} ({modalViewIdx + 1} / {modalVehicle.views.length})
             </div>
+            {modalVehicle.views.length > 1 && (
+              <div className="m3-gallery__lb-thumbs">
+                {modalVehicle.views.map((vw, idx) => (
+                  <button
+                    key={`lb-${idx}`}
+                    type="button"
+                    className={`m3-gallery__lb-thumb ${idx === modalViewIdx ? "is-active" : ""}`}
+                    onClick={() => setModalViewIdx(idx)}
+                  >
+                    <img src={vw.src} alt={isFr ? vw.labelFr : vw.labelEn} />
+                    <span>{isFr ? vw.labelFr : vw.labelEn}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            className="m3-gallery__lb-nav is-next"
-            onClick={(e) => { e.stopPropagation(); stepLightbox(1); }}
-            aria-label={isFr ? "Suivant" : "Next"}
-          >
-            <i className="fa-solid fa-chevron-right"></i>
-          </button>
+          {modalVehicle.views.length > 1 && (
+            <button
+              type="button"
+              className="m3-gallery__lb-nav is-next"
+              onClick={(e) => { e.stopPropagation(); stepModal(1); }}
+              aria-label={isFr ? "Angle suivant" : "Next angle"}
+            >
+              <i className="fa-solid fa-chevron-right"></i>
+            </button>
+          )}
         </div>
       )}
     </section>

@@ -1,4 +1,5 @@
 import Footer from "../components/Footer";
+import GallerySection from "../components/GallerySection";
 import ShowcaseHeroHeader from "../components/ShowcaseHeroHeader";
 import PlanTrip from "../components/PlanTrip";
 import { useTranslation } from "../context/LanguageContext";
@@ -587,6 +588,9 @@ function About() {
           </div>
         </div>
       </section>
+
+      {/* Galerie Photos — Angles & Intérieurs */}
+      <GallerySection />
 
       {/* Book Banner */}
       <div className="book-banner">

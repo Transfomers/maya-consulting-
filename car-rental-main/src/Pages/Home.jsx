@@ -3,7 +3,6 @@ import BookCar from "../components/BookCar";
 import PromoCars from "../components/PromoCars";
 import PlanTrip from "../components/PlanTrip";
 import PickCar from "../components/PickCar";
-import GallerySection from "../components/GallerySection";
 import Banner from "../components/Banner";
 import ChooseUs from "../components/ChooseUs";
 import Testimonials from "../components/Testimonials";
@@ -19,7 +18,6 @@ function Home() {
       <PromoCars />
       <PlanTrip />
       <PickCar />
-      <GallerySection />
       <Banner />
       <ChooseUs />
       <Testimonials />

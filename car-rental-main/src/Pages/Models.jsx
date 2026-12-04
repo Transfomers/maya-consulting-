@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import Footer from "../components/Footer";
+import GallerySection from "../components/GallerySection";
 import HeroSlider from "../components/HeroSlider";
 import { useTranslation } from "../context/LanguageContext";
 import { CARS_CATALOGUE } from "../data/carsCatalogue";
@@ -64,7 +65,7 @@ function Models() {
       if (nextName) setClientName(nextName);
       if (nextPhone) setClientPhone(nextPhone);
       if (nextEmail) setClientEmail(nextEmail);
-    } catch (_) {}
+    } catch (_) { }
   };
 
   useEffect(() => {
@@ -192,7 +193,7 @@ function Models() {
           email: clientEmail.trim()
         })
       );
-    } catch (_) {}
+    } catch (_) { }
 
     // Save booking and synchronize customer account
     saveOrderAndCustomerAccount({
@@ -549,7 +550,7 @@ function Models() {
                         {showPromo && <del>{regular.toLocaleString("fr-FR")} FCFA</del>}
                         <strong className={showPromo ? "is-promo" : ""}>
                           {daily ? `${daily.toLocaleString("fr-FR")} FCFA` : car.price}
-                            {daily && car.altPrice ? <><br />{`& ${Number(car.altPrice).toLocaleString("fr-FR")} FCFA`}</> : null}
+                          {daily && car.altPrice ? <><br />{`& ${Number(car.altPrice).toLocaleString("fr-FR")} FCFA`}</> : null}
                         </strong>
                         <span>{isFr ? "par jour" : "per day"}</span>
                       </div>
@@ -981,6 +982,8 @@ function Models() {
           </div>
         </div>
       )}
+
+      <GallerySection />
 
       <Footer />
     </div>

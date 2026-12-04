@@ -241,7 +241,7 @@ function Navbar() {
                 </Link>
               </li>
 
-              {/* 4. À Propos */}
+              {/* 4. À Propos + Galerie */}
               <li>
                 <Link
                   to="/about"
@@ -253,6 +253,25 @@ function Navbar() {
                       <i className="fa-solid fa-shield-halved"></i>
                     </span>
                     <span className="mobile-nav-drawer__link-title">{t("nav_about")}</span>
+                  </div>
+                  <i className="fa-solid fa-chevron-right mobile-nav-drawer__link-chevron"></i>
+                </Link>
+              </li>
+
+              {/* 4b. Galerie Photos (sous À Propos) */}
+              <li>
+                <Link
+                  to="/about#galerie"
+                  className="mobile-nav-drawer__link-item"
+                  onClick={() => { closeNav(); }}
+                >
+                  <div className="mobile-nav-drawer__link-left">
+                    <span className="mobile-nav-drawer__link-icon">
+                      <i className="fa-solid fa-camera"></i>
+                    </span>
+                    <span className="mobile-nav-drawer__link-title">
+                      {lang === "en" ? "Photo Gallery" : "Galerie Photos"}
+                    </span>
                   </div>
                   <i className="fa-solid fa-chevron-right mobile-nav-drawer__link-chevron"></i>
                 </Link>
@@ -453,14 +472,24 @@ function Navbar() {
                   {t("nav_home")}
                 </Link>
               </li>
-              <li>
+              <li className="nav-about-dropdown">
                 <Link
                   className={`about-link ${location.pathname === "/about" ? "active" : ""}`}
                   to="/about"
                   style={location.pathname === "/about" ? { color: "#E20713", fontWeight: 700 } : {}}
                 >
-                  {t("nav_about")}
+                  {t("nav_about")} <i className="fa-solid fa-chevron-down nav-about-dropdown__chev"></i>
                 </Link>
+                <div className="nav-about-dropdown__menu">
+                  <Link to="/about" onClick={() => window.scrollTo(0, 0)}>
+                    <i className="fa-solid fa-shield-halved"></i>
+                    <span>{t("nav_about")}</span>
+                  </Link>
+                  <Link to="/about#galerie">
+                    <i className="fa-solid fa-camera"></i>
+                    <span>{lang === "en" ? "Photo Gallery" : "Galerie Photos"}</span>
+                  </Link>
+                </div>
               </li>
               <li>
                 <Link
