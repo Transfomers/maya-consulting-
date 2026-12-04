@@ -15,7 +15,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from flask import abort, current_app, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import current_user, login_required, login_user
 from sqlalchemy import func, or_
 
 from app import db
@@ -148,13 +148,22 @@ def setup_password(uid, token):
             user.reset_token_hash = None
             user.reset_token_expiry = None
             user.password_set_at = datetime.utcnow()
+            user.must_change_password = False
             user.locked_until = None
             if user.account_status == 'invited':
                 user.account_status = None
             record('ADMIN_ONBOARDING_COMPLETED' if is_onboarding else 'PASSWORD_SET', 'security', 'User', user.id, user.username, actor=user, commit=False)
             db.session.commit()
-            flash('Profil et mot de passe enregistrés. Vous pouvez maintenant vous connecter.', 'success')
-            return redirect(url_for('auth.admin_login'))
+            # Connecte directement le nouvel administrateur et l'envoie vers son tableau de bord
+            login_user(user)
+            flash(f'Bienvenue {user.real_name or user.username} ! Votre accès administration est activé (connexion future avec {user.email}).', 'success')
+            if user.role == 'super_admin':
+                return redirect(url_for('superadmin.overview'))
+            if user.role == 'teller':
+                return redirect(url_for('admin.teller_dashboard'))
+            if user.role == 'finance_officer':
+                return redirect(url_for('admin.finance'))
+            return redirect(url_for('admin.dashboard'))
     return render_template('superadmin/setup_password.html', invalid=False, user=user, error=error,
                            is_onboarding=is_onboarding, form_data=form_data)
 
