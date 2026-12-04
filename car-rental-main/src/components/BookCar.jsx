@@ -5,6 +5,7 @@ import { API_BASE } from "../config/api";
 import { useTranslation } from "../context/LanguageContext";
 import { CARS_CATALOGUE } from "../data/carsCatalogue";
 import { getCurrentClient, saveOrderAndCustomerAccount } from "../utils/customerAccounts";
+import { getStoredVisitorProfile } from "../utils/visitorRecognition";
 import "../styles/RentalBooking.css";
 
 const EMPTY_PLACE = { cityId: "", districtId: "", neighbourhoodId: null, neighbourhoodText: "", address: "" };
@@ -301,19 +302,23 @@ function PlacePopoverField({ id, label, placeholder, cities, place, onChange, is
   );
 }
 
-function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, onChange }) {
+function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, onChange, preferredCityName = "" }) {
   const wrapRef = useRef(null);
   const [open, setOpen] = useState(false);
 
-  // Flatten all neighbourhoods from Yaoundé & Douala (and any configured cities)
+  const prefNorm = normText(preferredCityName);
+
+  // Flatten all neighbourhoods from Yaoundé, Douala & other Cameroonian towns
   const allSuggestions = useMemo(() => {
     const out = [];
     (cities || []).forEach((city) => {
+      const isPrefCity = Boolean(prefNorm && normText(city.name) === prefNorm);
       (city.neighbourhoods || []).forEach((n) => {
         out.push({
           key: `${city.id}-${n.id}`,
           cityId: city.id,
           cityName: city.name,
+          isPrefCity,
           districtId: n.districtId || "",
           neighbourhoodId: n.id,
           neighbourhoodName: n.name,
@@ -323,7 +328,7 @@ function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, o
       });
     });
     return out;
-  }, [cities]);
+  }, [cities, prefNorm]);
 
   const currentDisplay = useMemo(() => {
     const city = (cities || []).find((c) => String(c.id) === String(place.cityId));
@@ -349,20 +354,29 @@ function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, o
 
   const filtered = useMemo(() => {
     const q = normText(query);
-    if (!q) return allSuggestions.slice(0, 12);
-    // Prioritize items where neighbourhood or city starts with the typed letter(s)
-    const starts = [];
-    const contains = [];
+    if (!q) {
+      const prefFirst = allSuggestions.filter((i) => i.isPrefCity);
+      const others = allSuggestions.filter((i) => !i.isPrefCity);
+      return [...prefFirst, ...others].slice(0, 14);
+    }
+    // 4-tier priority: user's town (startsWith -> contains), then other towns (startsWith -> contains)
+    const prefStarts = [];
+    const prefContains = [];
+    const otherStarts = [];
+    const otherContains = [];
     allSuggestions.forEach((item) => {
       const nHood = normText(item.neighbourhoodName);
       const nCity = normText(item.cityName);
-      if (nHood.startsWith(q) || nCity.startsWith(q)) {
-        starts.push(item);
-      } else if (item.searchText.includes(q)) {
-        contains.push(item);
+      const starts = nHood.startsWith(q) || nCity.startsWith(q);
+      const matches = starts || item.searchText.includes(q);
+      if (!matches) return;
+      if (item.isPrefCity) {
+        (starts ? prefStarts : prefContains).push(item);
+      } else {
+        (starts ? otherStarts : otherContains).push(item);
       }
     });
-    return [...starts, ...contains].slice(0, 12);
+    return [...prefStarts, ...prefContains, ...otherStarts, ...otherContains].slice(0, 14);
   }, [allSuggestions, query]);
 
   const handleTextChange = (val) => {
@@ -389,6 +403,9 @@ function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, o
   const handleSelect = (item) => {
     setQuery(item.label);
     setOpen(false);
+    try {
+      if (item.cityName) localStorage.setItem("3m_preferred_city", item.cityName);
+    } catch (_) {}
     onChange({
       ...EMPTY_PLACE,
       cityId: item.cityId,
@@ -566,6 +583,40 @@ function BookCar() {
     window.addEventListener("select-booking-car", onSelect);
     return () => window.removeEventListener("select-booking-car", onSelect);
   }, [vehicles]);
+
+  const userTownName = useMemo(() => {
+    const vp = getStoredVisitorProfile();
+    const candidates = [
+      client?.city,
+      client?.address,
+      vp?.city,
+      vp?.location,
+      vp?.deviceMetadata?.approxLocation,
+      (() => { try { return localStorage.getItem("3m_preferred_city"); } catch (_) { return ""; } })()
+    ]
+      .filter(Boolean)
+      .map((s) => normText(s));
+
+    for (const cand of candidates) {
+      const found = cities.find((c) => cand.includes(normText(c.name)));
+      if (found) return found.name;
+    }
+    return cities[0]?.name || "Yaoundé";
+  }, [client, cities]);
+
+  const pickupCityName = useMemo(() => {
+    const c = cities.find((x) => String(x.id) === String(pickup.cityId));
+    return c?.name || userTownName;
+  }, [cities, pickup.cityId, userTownName]);
+
+  const orderedCities = useMemo(() => {
+    const pref = normText(userTownName);
+    return [...cities].sort((a, b) => {
+      const aP = normText(a.name) === pref ? 0 : 1;
+      const bP = normText(b.name) === pref ? 0 : 1;
+      return aP - bP;
+    });
+  }, [cities, userTownName]);
 
   const cityOf = (place) => cities.find((c) => String(c.id) === String(place.cityId)) || null;
   const placeLabel = (place) => {
@@ -780,23 +831,25 @@ function BookCar() {
                 <i className="fa-solid fa-caret-down book-mob__caret" aria-hidden="true"></i>
               </div>
 
-              {/* Where are you? (Pick-up) — first-letter autocomplete across Yaoundé & Douala */}
+              {/* Where are you? (Pick-up) — prioritized by user's current town */}
               <MobilePlaceAutocomplete
                 id="bc-mob-pickup"
                 addonLabel={L("Où êtes-vous ?", "Where are you?")}
                 placeholder={L("Tapez un quartier (Yaoundé, Douala)…", "Type city or neighbourhood (Yaoundé, Douala)…")}
-                cities={cities}
+                cities={orderedCities}
                 place={pickup}
+                preferredCityName={userTownName}
                 onChange={(p) => { setPickup(p); setFormError(""); }}
               />
 
-              {/* Where are you going? (Où allez-vous ?) — first-letter autocomplete across Yaoundé & Douala */}
+              {/* Where are you going? (Où allez-vous ?) — prioritized by pickup/user town */}
               <MobilePlaceAutocomplete
                 id="bc-mob-dropoff"
                 addonLabel={L("Où allez-vous ?", "Where to?")}
                 placeholder={L("Destination (Yaoundé, Douala)…", "Destination (Yaoundé, Douala)…")}
-                cities={cities}
+                cities={orderedCities}
                 place={destination}
+                preferredCityName={pickupCityName}
                 onChange={(p) => { setDestination(p); setFormError(""); }}
               />
 
@@ -888,7 +941,7 @@ function BookCar() {
                   id="bc-pickup"
                   label={L("Prise en charge", "Pick-up")}
                   placeholder={L("Ville, quartier (ex. Omnisports, Yaoundé)", "City, neighbourhood…")}
-                  cities={cities}
+                  cities={orderedCities}
                   place={pickup}
                   onChange={(p) => { setPickup(p); setFormError(""); }}
                   isOpen={openPop === "pickup"}
@@ -901,7 +954,7 @@ function BookCar() {
                   id="bc-dropoff"
                   label={L("Où allez-vous ?", "Where are you going?")}
                   placeholder={L("Ville, quartier de destination…", "Destination city, neighbourhood…")}
-                  cities={cities}
+                  cities={orderedCities}
                   place={destination}
                   onChange={(p) => { setDestination(p); setFormError(""); }}
                   isOpen={openPop === "dest"}
