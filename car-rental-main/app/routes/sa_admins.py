@@ -154,6 +154,10 @@ def setup_password(uid, token):
             user.password_set_at = datetime.utcnow()
             user.must_change_password = False
             user.locked_until = None
+            if not user.agency_id and user.role != 'super_admin':
+                ags = _agencies()
+                if ags:
+                    user.agency_id = ags[0].id
             if user.account_status == 'invited':
                 user.account_status = None
             record('ADMIN_ONBOARDING_COMPLETED' if is_onboarding else 'PASSWORD_SET', 'security', 'User', user.id, user.username, actor=user, commit=False)
@@ -314,9 +318,11 @@ def admin_create():
             initial_pw = '' if values.get('invite_mode') else (values.get('initial_password') or '')
             has_initial_pw = bool(initial_pw)
             display_name = values['real_name'] or values['email'].split('@')[0].replace('.', ' ').title()
+            default_ag = _agencies()[0].id if _agencies() else None
+            resolved_agency_id = values['agency_id'] or default_ag
             user = User(username=uname, email=values['email'], real_name=display_name,
                         phone=values['phone'] or None, role=values['role'], is_verified=True,
-                        agency_id=values['agency_id'] or None, admin_modules=json.dumps(values['modules']),
+                        agency_id=resolved_agency_id, admin_modules=json.dumps(values['modules']),
                         account_status=None if has_initial_pw else 'invited',
                         invited_by_id=current_user.id,
                         must_change_password=bool(values.get('must_change_password')) if has_initial_pw else False,

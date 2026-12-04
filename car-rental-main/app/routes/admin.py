@@ -1344,8 +1344,14 @@ def dashboard():
     if not is_super:
         agency = current_user.agency
         if not agency:
+            # Rattache automatiquement l'agence principale par défaut pour ne jamais rediriger un admin vers le site client
+            agency = Agency.query.first()
+            if agency:
+                current_user.agency_id = agency.id
+                db.session.commit()
+        if not agency:
             flash('Erreur: Aucune agence associée à votre compte.', 'danger')
-            return redirect(url_for('main.index'))
+            return redirect(url_for('auth.admin_login'))
         agency_id = agency.id
 
     now = datetime.now()
