@@ -95,34 +95,68 @@ def password_problems(pw):
     return problems
 
 
+USERNAME_RE = re.compile(r'^[A-Za-zÀ-ÖØ-öø-ÿ0-9._\- ]{3,60}$')
+
+
 @superadmin_bp.route('/auth/setup-password/<int:uid>/<token>', methods=['GET', 'POST'])
 def setup_password(uid, token):
-    """Page publique (lien e-mail) : le nouvel administrateur choisit son mot de passe."""
+    """Page publique (lien e-mail à usage unique) : le nouvel administrateur complète ses informations et choisit son mot de passe."""
     user = db.session.get(User, uid)
     if not verify_setup_token(user, token) or not user.is_active:
         return render_template('superadmin/setup_password.html', invalid=True), 400
+    is_onboarding = (user.account_status == 'invited')
     error = None
+    form_data = {
+        'real_name': user.real_name or '',
+        'username': user.username or '',
+        'phone': user.phone or '',
+    }
     if request.method == 'POST':
         _check_csrf()
         pw, pw2 = request.form.get('password', ''), request.form.get('password2', '')
-        problems = password_problems(pw)
-        if problems:
-            error = 'Le mot de passe doit contenir ' + ' et '.join(problems) + '.'
-        elif pw != pw2:
-            error = 'Les deux mots de passe ne correspondent pas.'
-        else:
+        if is_onboarding:
+            real_name = (request.form.get('real_name') or '').strip()[:120]
+            username = re.sub(r'\s+', ' ', (request.form.get('username') or '').strip())[:60]
+            phone = (request.form.get('phone') or '').strip()[:40]
+            form_data = {'real_name': real_name, 'username': username, 'phone': phone}
+            if len(real_name) < 2:
+                error = 'Le nom complet est obligatoire.'
+            elif not USERNAME_RE.match(username):
+                error = "Le nom d'utilisateur doit contenir entre 3 et 60 caractères (lettres majuscules/minuscules, chiffres, ., _, -, espaces)."
+            elif User.query.filter(func.lower(User.username) == username.lower(), User.id != user.id).first():
+                error = "Ce nom d'utilisateur est déjà utilisé."
+            elif phone and len(re.sub(r'\D', '', phone)) < 8:
+                error = 'Numéro de téléphone invalide.'
+
+        if not error:
+            problems = password_problems(pw)
+            if problems:
+                error = 'Le mot de passe doit contenir ' + ' et '.join(problems) + '.'
+            elif pw != pw2:
+                error = 'Les deux mots de passe ne correspondent pas.'
+
+        if not error:
+            if is_onboarding:
+                user.real_name = form_data['real_name']
+                parts = user.real_name.split(' ', 1)
+                user.first_name, user.last_name = parts[0], (parts[1] if len(parts) > 1 else '')
+                user.username = form_data['username']
+                if form_data['phone']:
+                    user.phone = form_data['phone']
             user.set_password(pw)
+            # Invalide immédiatement le lien à usage unique
             user.reset_token_hash = None
             user.reset_token_expiry = None
             user.password_set_at = datetime.utcnow()
             user.locked_until = None
             if user.account_status == 'invited':
                 user.account_status = None
-            record('PASSWORD_SET', 'security', 'User', user.id, user.username, actor=user, commit=False)
+            record('ADMIN_ONBOARDING_COMPLETED' if is_onboarding else 'PASSWORD_SET', 'security', 'User', user.id, user.username, actor=user, commit=False)
             db.session.commit()
-            flash('Mot de passe enregistré. Vous pouvez vous connecter.', 'success')
-            return redirect(url_for('auth.login'))
-    return render_template('superadmin/setup_password.html', invalid=False, user=user, error=error)
+            flash('Profil et mot de passe enregistrés. Vous pouvez maintenant vous connecter.', 'success')
+            return redirect(url_for('auth.admin_login'))
+    return render_template('superadmin/setup_password.html', invalid=False, user=user, error=error,
+                           is_onboarding=is_onboarding, form_data=form_data)
 
 
 # ── Ré-authentification ──────────────────────────────────────────────────────
@@ -201,7 +235,7 @@ def _form_values(user=None):
     f = request.form
     return {
         'real_name': (f.get('real_name') or '').strip()[:120],
-        'username': (f.get('username') or '').strip()[:60],
+        'username': re.sub(r'\s+', ' ', (f.get('username') or '').strip())[:60],
         'email': (f.get('email') or '').strip().lower()[:120],
         'phone': (f.get('phone') or '').strip()[:40],
         'role': f.get('role') or (user.role if user else ''),
@@ -209,16 +243,18 @@ def _form_values(user=None):
         'modules': [m for m in f.getlist('modules') if m in MODULES],
         'initial_password': (f.get('initial_password') or '').strip(),
         'must_change_password': f.get('must_change_password') == '1',
+        'invite_mode': f.get('invite_mode') == '1',
     }
 
 
 def _validate(values, user=None):
     errors = []
-    if len(values['real_name']) < 2:
+    is_email_invite = (not user) and (values.get('invite_mode') or not values.get('initial_password'))
+    if not is_email_invite and len(values['real_name']) < 2:
         errors.append('Le nom complet est obligatoire.')
     if not user and values.get('username'):
-        if not re.match(r'^[A-Za-z0-9._-]{3,60}$', values['username']):
-            errors.append("Le nom d'utilisateur doit contenir entre 3 et 60 caractères (lettres, chiffres, ., _, -).")
+        if not USERNAME_RE.match(values['username']):
+            errors.append("Le nom d'utilisateur doit contenir entre 3 et 60 caractères (lettres majuscules/minuscules, chiffres, ., _, -, espaces).")
         elif User.query.filter(func.lower(User.username) == values['username'].lower()).first():
             errors.append("Ce nom d'utilisateur est déjà utilisé.")
     if not EMAIL_RE.match(values['email']):
@@ -262,9 +298,10 @@ def admin_create():
                 while User.query.filter(func.lower(User.username) == uname).first():
                     k += 1
                     uname = f'{base}{k}'
-            initial_pw = values.get('initial_password') or ''
+            initial_pw = '' if values.get('invite_mode') else (values.get('initial_password') or '')
             has_initial_pw = bool(initial_pw)
-            user = User(username=uname, email=values['email'], real_name=values['real_name'],
+            display_name = values['real_name'] or values['email'].split('@')[0].replace('.', ' ').title()
+            user = User(username=uname, email=values['email'], real_name=display_name,
                         phone=values['phone'] or None, role=values['role'], is_verified=True,
                         agency_id=values['agency_id'] or None, admin_modules=json.dumps(values['modules']),
                         account_status=None if has_initial_pw else 'invited',
@@ -272,7 +309,7 @@ def admin_create():
                         must_change_password=bool(values.get('must_change_password')) if has_initial_pw else False,
                         password_set_at=datetime.utcnow() if has_initial_pw else None,
                         is_suspended=request.form.get('status') == 'suspended')
-            parts = values['real_name'].split(' ', 1)
+            parts = display_name.split(' ', 1)
             user.first_name, user.last_name = parts[0], (parts[1] if len(parts) > 1 else '')
             if has_initial_pw:
                 user.set_password(initial_pw)

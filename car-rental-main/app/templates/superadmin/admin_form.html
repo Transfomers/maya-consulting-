@@ -14,6 +14,37 @@
 <div class="d-flex gap-2 mt-3"><a class="btn btn-dark" href="{{ url_for('superadmin.admin_detail', uid=invite.user.id) }}">Voir la fiche</a><a class="btn btn-outline-secondary" href="{{ url_for('superadmin.admin_create') }}">Créer un autre compte</a></div>
 {% else %}
 {% if errors %}<div class="sa-alert is-danger" role="alert"><i class="bi bi-exclamation-octagon"></i><div>{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div></div>{% endif %}
+
+{% if not user %}
+<!-- Invitation rapide par e-mail (lien à usage unique : l'invité saisit lui-même ses infos une seule fois) -->
+<form method="post" class="sa-card mb-4" style="max-width: 860px; border-left: 4px solid #E20713;" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="invite_mode" value="1">
+    <input type="hidden" name="send_invite" value="1">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <h2 class="mb-0"><i class="bi bi-envelope-paper-heart text-danger me-1"></i> Inviter un nouvel administrateur par e-mail</h2>
+        <span class="badge bg-danger-subtle text-danger">Lien unique · 72 h</span>
+    </div>
+    <p class="sa-muted mb-3">Saisissez simplement l'e-mail et le rôle : l'administrateur recevra un lien à usage unique pour renseigner lui-même son nom, nom d'utilisateur, téléphone et mot de passe une seule fois.</p>
+    <div class="row g-3 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label" for="invEmail">E-mail de l'administrateur *</label>
+            <input id="invEmail" type="email" name="email" class="form-control" required placeholder="prenom.nom@3mservice.shop">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="invRole">Rôle *</label>
+            <select id="invRole" name="role" class="form-select">
+                {% for k, v in staff_roles.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+                <option value="super_admin">Super Admin (contrôle total)</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-brand w-100"><i class="bi bi-send me-1"></i> Envoyer l'invitation</button>
+        </div>
+    </div>
+</form>
+{% endif %}
+
 <form method="post" class="sa-card" style="max-width: 860px;" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row g-3">
