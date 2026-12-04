@@ -21,6 +21,12 @@
         {% elif not last_super_admin %}
         <form method="post" action="{{ url_for('superadmin.admin_status', uid=user.id) }}" data-confirm="Suspendre {{ user.real_name|e }} ? Sa session sera fermée immédiatement."><input type="hidden" name="action" value="suspend"><button class="btn btn-outline-warning"><i class="bi bi-pause-circle"></i> Suspendre</button></form>
         {% endif %}
+        {% if not last_super_admin %}
+        <form method="post" action="{{ url_for('superadmin.admin_delete', uid=user.id) }}" onsubmit="return confirm('Supprimer définitivement cet administrateur ({{ (user.real_name or user.username)|e }}) ?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Supprimer</button>
+        </form>
+        {% endif %}
         {% endif %}
     </div>
 </div>

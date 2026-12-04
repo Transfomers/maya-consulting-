@@ -38,7 +38,11 @@ EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[a-z]{2,}$', re.I)
 
 
 def _staff_query():
-    return User.query.filter(User.role != 'client', User.role != 'driver')
+    return User.query.filter(
+        User.role != 'client',
+        User.role != 'driver',
+        or_(User.is_deleted == False, User.is_deleted == None),  # noqa: E711,E712
+    )
 
 
 def _active_super_admins(exclude_id=None):

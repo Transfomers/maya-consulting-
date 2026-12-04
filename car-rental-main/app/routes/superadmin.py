@@ -703,8 +703,10 @@ def admin_delete(uid):
     old_label = f'{target.real_name or target.username} ({target.email})'
     ts = int(datetime.utcnow().timestamp())
     target.is_deleted = True
-    target.is_active = False
+    target.account_status = 'deactivated'
     target.is_suspended = True
+    target.reset_token_hash = None
+    target.reset_token_expiry = None
     target.deleted_at = datetime.utcnow()
     target.username = f'deleted_staff_{target.id}_{ts}'
     target.email = f'deleted_{target.id}_{ts}@deleted.3mservice.shop'
@@ -725,8 +727,10 @@ def client_delete(cid):
     old_label = f'{target.real_name or target.username} ({target.email})'
     ts = int(datetime.utcnow().timestamp())
     target.is_deleted = True
-    target.is_active = False
+    target.account_status = 'deactivated'
     target.is_suspended = True
+    target.reset_token_hash = None
+    target.reset_token_expiry = None
     target.deleted_at = datetime.utcnow()
     target.username = f'deleted_client_{target.id}_{ts}'
     target.email = f'deleted_client_{target.id}_{ts}@deleted.3mservice.shop'
