@@ -9,6 +9,37 @@ import "../styles/RentalBooking.css";
 
 const EMPTY_PLACE = { cityId: "", districtId: "", neighbourhoodId: null, neighbourhoodText: "", address: "" };
 
+const makeHoods = (prefixId, names) =>
+  names.map((name, i) => ({ id: prefixId + i, name, districtId: null, aliases: [], landmarks: [] }));
+
+const YAOUNDE_QUARTERS = [
+  "Omnisports", "Nouvelle Route Omnisports", "Bastos", "Tsinga", "Aéroport Nsimalen", "Centre-ville",
+  "Mvan", "Biyem-Assi", "Essos", "Nlongkak", "Mfandena", "Ngousso", "Etoudi", "Emana", "Olembe",
+  "Messassi", "Nkoldongo", "Kondengui", "Mimboman", "Nkoabang", "Odza", "Tropicana", "Ekounou",
+  "Awae", "Mvog-Ada", "Mvog-Mbi", "Mvog-Betsi", "Nsam", "Damas", "Obobogo", "Simbock", "Mendong",
+  "Etoug-Ebe", "Nkolbisson", "Oyom-Abang", "Cité Verte", "Mokolo", "Briqueterie", "Madagascar",
+  "Carrière", "Nkol-Eton", "Elig-Essono", "Elig-Edzoa", "Quartier Fouda", "Hippodrome",
+  "Ngoa-Ekelle", "Obili", "Bonas", "Melen", "Emombo", "Ahala", "Nkomo", "Biteng", "Soa",
+  "Nkolmesseng", "Nkolfoulou", "Messamendongo", "Efoulan", "Nkolndongo", "Mvog-Atangana Mballa",
+  "Quartier du Lac", "Mont Fébé", "Golf", "Santa Barbara", "Dragages", "Total Nlongkak"
+];
+
+const DOUALA_QUARTERS = [
+  "Akwa", "Akwa Nord", "Bonanjo", "Bonapriso", "Bali", "Aéroport de Douala", "Bonamoussadi",
+  "Makepe", "Makepe Missoke", "Kotto", "Logpom", "Logbessou", "Logbaba", "Deido", "New Bell",
+  "Ndokotti", "Bépanda", "Cité des Palmiers", "Cité SIC", "Bonabéri", "Mabanda", "Sodiko",
+  "Bekoko", "Yassa", "Japoma", "Nyalla", "Village", "PK8", "PK10", "PK12", "PK14", "PK17",
+  "Koumassi", "Bessengué", "Ndogbong", "Ndogpassi", "Ndogsimbi", "Nylon", "Madagascar Douala",
+  "Youpwé", "Dibamba", "Lendi", "Bonendale", "Mboppi", "Marché Central", "Brazzaville",
+  "Denver", "Santa Barbara Douala", "Kotto Bloc", "Beedi", "Bangue", "Bois des Singes"
+];
+
+const OTHER_CAMEROON_TOWNS = [
+  "Kribi", "Limbe", "Bafoussam", "Buea", "Edéa", "Mbalmayo", "Ebolowa", "Sangmélima",
+  "Bertoua", "Ngaoundéré", "Garoua", "Maroua", "Bamenda", "Dschang", "Kumba", "Nkongsamba",
+  "Foumban", "Bafang", "Mbouda", "Tiko", "Kribi Plage", "Obala", "Bafia"
+];
+
 const FALLBACK_CITIES = [
   {
     id: 1,
@@ -22,15 +53,7 @@ const FALLBACK_CITIES = [
       { id: 6, name: "Yaoundé VI" },
       { id: 7, name: "Yaoundé VII" }
     ],
-    neighbourhoods: [
-      { id: 101, name: "Omnisports", districtId: 5, aliases: [], landmarks: [] },
-      { id: 102, name: "Bastos", districtId: 1, aliases: [], landmarks: [] },
-      { id: 103, name: "Tsinga", districtId: 2, aliases: [], landmarks: ["FECAFOOT"] },
-      { id: 104, name: "Aéroport Nsimalen", districtId: 4, aliases: ["Nsimalen"], landmarks: [] },
-      { id: 105, name: "Centre-ville", districtId: 1, aliases: [], landmarks: [] },
-      { id: 106, name: "Mvan", districtId: 4, aliases: [], landmarks: [] },
-      { id: 107, name: "Biyem-Assi", districtId: 6, aliases: [], landmarks: [] }
-    ]
+    neighbourhoods: makeHoods(1000, YAOUNDE_QUARTERS)
   },
   {
     id: 2,
@@ -42,15 +65,14 @@ const FALLBACK_CITIES = [
       { id: 11, name: "Douala IV" },
       { id: 12, name: "Douala V" }
     ],
-    neighbourhoods: [
-      { id: 201, name: "Akwa", districtId: 8, aliases: [], landmarks: [] },
-      { id: 202, name: "Bonanjo", districtId: 8, aliases: [], landmarks: [] },
-      { id: 203, name: "Bonapriso", districtId: 8, aliases: [], landmarks: [] },
-      { id: 204, name: "Bali", districtId: 8, aliases: [], landmarks: [] },
-      { id: 205, name: "Aéroport de Douala", districtId: 9, aliases: [], landmarks: [] },
-      { id: 206, name: "Bonamoussadi", districtId: 12, aliases: [], landmarks: [] }
-    ]
-  }
+    neighbourhoods: makeHoods(2000, DOUALA_QUARTERS)
+  },
+  ...OTHER_CAMEROON_TOWNS.map((town, i) => ({
+    id: 100 + i,
+    name: town,
+    districts: [],
+    neighbourhoods: [{ id: 3000 + i, name: "Centre-ville", districtId: null, aliases: [town], landmarks: [] }]
+  }))
 ];
 
 const TIME_SLOTS = Array.from({ length: 24 }, (_, h) => {
@@ -94,8 +116,8 @@ function PlacePopoverField({ id, label, placeholder, cities, place, onChange, is
   }, [city, place.neighbourhoodId, place.neighbourhoodText]);
 
   const displayText = useMemo(() => {
-    const parts = [city?.name, hoodName, place.address].filter(Boolean);
-    return parts.join(" — ");
+    const parts = [hoodName, city?.name, place.address].filter(Boolean);
+    return parts.join(", ");
   }, [city, hoodName, place.address]);
 
   const hoods = useMemo(() => {
@@ -279,6 +301,144 @@ function PlacePopoverField({ id, label, placeholder, cities, place, onChange, is
   );
 }
 
+function MobilePlaceAutocomplete({ id, addonLabel, placeholder, cities, place, onChange }) {
+  const wrapRef = useRef(null);
+  const [open, setOpen] = useState(false);
+
+  // Flatten all neighbourhoods from Yaoundé & Douala (and any configured cities)
+  const allSuggestions = useMemo(() => {
+    const out = [];
+    (cities || []).forEach((city) => {
+      (city.neighbourhoods || []).forEach((n) => {
+        out.push({
+          key: `${city.id}-${n.id}`,
+          cityId: city.id,
+          cityName: city.name,
+          districtId: n.districtId || "",
+          neighbourhoodId: n.id,
+          neighbourhoodName: n.name,
+          label: n.name === "Centre-ville" && city.id >= 100 ? city.name : `${n.name}, ${city.name}`,
+          searchText: normText([city.name, n.name, ...(n.aliases || []), ...(n.landmarks || [])].join(" "))
+        });
+      });
+    });
+    return out;
+  }, [cities]);
+
+  const currentDisplay = useMemo(() => {
+    const city = (cities || []).find((c) => String(c.id) === String(place.cityId));
+    const hood = city?.neighbourhoods?.find((n) => n.id === place.neighbourhoodId)?.name || place.neighbourhoodText || "";
+    if (city && hood) return hood === "Centre-ville" && city.id >= 100 ? city.name : `${hood}, ${city.name}`;
+    return hood || "";
+  }, [cities, place.cityId, place.neighbourhoodId, place.neighbourhoodText]);
+
+  const [query, setQuery] = useState(currentDisplay);
+
+  useEffect(() => {
+    if (!open) setQuery(currentDisplay);
+  }, [currentDisplay, open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDocClick = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = normText(query);
+    if (!q) return allSuggestions.slice(0, 12);
+    // Prioritize items where neighbourhood or city starts with the typed letter(s)
+    const starts = [];
+    const contains = [];
+    allSuggestions.forEach((item) => {
+      const nHood = normText(item.neighbourhoodName);
+      const nCity = normText(item.cityName);
+      if (nHood.startsWith(q) || nCity.startsWith(q)) {
+        starts.push(item);
+      } else if (item.searchText.includes(q)) {
+        contains.push(item);
+      }
+    });
+    return [...starts, ...contains].slice(0, 12);
+  }, [allSuggestions, query]);
+
+  const handleTextChange = (val) => {
+    setQuery(val);
+    setOpen(true);
+    const trimmed = val.trim();
+    if (!trimmed) {
+      onChange(EMPTY_PLACE);
+      return;
+    }
+    const lower = normText(trimmed);
+    const matchedCity =
+      (cities || []).find((c) => lower.includes(normText(c.name))) ||
+      (cities || [])[0] ||
+      { id: 1 };
+    onChange({
+      ...EMPTY_PLACE,
+      cityId: matchedCity.id,
+      neighbourhoodId: null,
+      neighbourhoodText: trimmed
+    });
+  };
+
+  const handleSelect = (item) => {
+    setQuery(item.label);
+    setOpen(false);
+    onChange({
+      ...EMPTY_PLACE,
+      cityId: item.cityId,
+      districtId: item.districtId,
+      neighbourhoodId: item.neighbourhoodId,
+      neighbourhoodText: item.neighbourhoodName
+    });
+  };
+
+  return (
+    <div className="book-mob__split-wrap" ref={wrapRef}>
+      <div className="book-mob__split-box">
+        <label htmlFor={id} className="book-mob__addon">
+          <i className="fa-solid fa-location-dot"></i>
+          <span>{addonLabel}</span>
+        </label>
+        <input
+          id={id}
+          type="text"
+          className={`book-mob__split-input ${query ? "has-val" : ""}`}
+          autoComplete="off"
+          placeholder={placeholder}
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => handleTextChange(e.target.value)}
+        />
+      </div>
+      {open && filtered.length > 0 && (
+        <ul className="book-mob__suggest-list" role="listbox" aria-label={addonLabel}>
+          {filtered.map((item) => (
+            <li
+              key={item.key}
+              role="option"
+              aria-selected={place.neighbourhoodId === item.neighbourhoodId && String(place.cityId) === String(item.cityId)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handleSelect(item);
+              }}
+            >
+              <i className="fa-solid fa-location-dot"></i>
+              <span className="book-mob__suggest-hood">{item.neighbourhoodName}</span>
+              <span className="book-mob__suggest-city">{item.cityName}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function BookCar() {
   const { lang, t } = useTranslation();
   const isFr = lang === "fr";
@@ -293,7 +453,6 @@ function BookCar() {
   const [pickup, setPickup] = useState(EMPTY_PLACE);
   const [destination, setDestination] = useState(EMPTY_PLACE);
   const [openPop, setOpenPop] = useState(null); // "pickup" | "dest" | null
-  const [showMobileDropoff, setShowMobileDropoff] = useState(false);
   const [pickDate, setPickDate] = useState("");
   const [pickTime, setPickTime] = useState("09:00");
   const [dropDate, setDropDate] = useState("");
@@ -344,7 +503,20 @@ function BookCar() {
 
   const cities = useMemo(() => {
     const apiCities = options?.cities || [];
-    return apiCities.length ? apiCities : FALLBACK_CITIES;
+    if (!apiCities.length) return FALLBACK_CITIES;
+    // Merge all comprehensive Yaoundé/Douala quarters & Cameroonian towns with API cities
+    const merged = apiCities.map((ac) => {
+      const fb = FALLBACK_CITIES.find((f) => normText(f.name) === normText(ac.name));
+      if (!fb) return ac;
+      const seen = new Set((ac.neighbourhoods || []).map((n) => normText(n.name)));
+      const extra = (fb.neighbourhoods || []).filter((n) => !seen.has(normText(n.name)));
+      return { ...ac, neighbourhoods: [...(ac.neighbourhoods || []), ...extra] };
+    });
+    const existingNames = new Set(merged.map((c) => normText(c.name)));
+    FALLBACK_CITIES.forEach((fb) => {
+      if (!existingNames.has(normText(fb.name))) merged.push(fb);
+    });
+    return merged;
   }, [options]);
 
   const vehicles = useMemo(() => {
@@ -397,7 +569,7 @@ function BookCar() {
   const placeLabel = (place) => {
     const c = cityOf(place);
     const hood = c?.neighbourhoods?.find((n) => n.id === place.neighbourhoodId)?.name || place.neighbourhoodText;
-    return [c?.name, hood, place.address].filter(Boolean).join(" — ");
+    return [hood, c?.name, place.address].filter(Boolean).join(", ");
   };
 
   const selectedVehicle = vehicles.find((v) => v.key === vehicleKey) || null;
@@ -432,14 +604,9 @@ function BookCar() {
       return;
     }
     if (!destination.cityId || (!destination.neighbourhoodId && !destination.neighbourhoodText.trim())) {
-      const isMobileViewport = typeof window !== "undefined" && window.innerWidth <= 767;
-      if (isMobileViewport && !showMobileDropoff) {
-        setDestination({ ...pickup });
-      } else {
-        setFormError(L("Veuillez choisir la ville et le quartier de destination.", "Please select the destination city and neighbourhood."));
-        setOpenPop("dest");
-        return;
-      }
+      setFormError(L("Veuillez choisir la ville et le quartier de destination.", "Please select the destination city and neighbourhood."));
+      setOpenPop("dest");
+      return;
     }
     if (!pickDate) {
       setFormError(L("Veuillez choisir la date de départ.", "Please select the pick-up date."));
@@ -604,90 +771,32 @@ function BookCar() {
                   <option value="">{L("Choisir votre véhicule", "Select your car type")}</option>
                   {vehicles.map((v) => (
                     <option key={`mob-${v.key}`} value={v.key}>
-                      {v.name}{v.priceLabel ? ` — ${v.priceLabel}` : ""}
+                      {v.name}{v.priceLabel ? ` (${v.priceLabel})` : ""}
                     </option>
                   ))}
                 </select>
                 <i className="fa-solid fa-caret-down book-mob__caret" aria-hidden="true"></i>
               </div>
 
-              {/* Pick-up split box */}
-              <div className="book-mob__split-wrap">
-                <div className="book-mob__split-box">
-                  <span className="book-mob__addon">
-                    <i className="fa-solid fa-location-dot"></i>
-                    <span>{L("Prise en charge", "Pick-up")}</span>
-                  </span>
-                  <button
-                    type="button"
-                    className={`book-mob__split-trigger ${placeLabel(pickup) ? "has-val" : ""}`}
-                    onClick={() => setOpenPop((cur) => (cur === "mob-pickup" ? null : "mob-pickup"))}
-                  >
-                    {placeLabel(pickup) || L("Entrer une ville ou un aéroport", "Enter a City or Airport")}
-                  </button>
-                </div>
-                {openPop === "mob-pickup" && (
-                  <div className="book-mob__pop-host">
-                    <PlacePopoverField
-                      id="bc-mob-pickup"
-                      label={L("Prise en charge", "Pick-up")}
-                      placeholder={L("Ville, quartier…", "City, neighbourhood…")}
-                      cities={cities}
-                      place={pickup}
-                      onChange={(p) => { setPickup(p); setFormError(""); }}
-                      isOpen={true}
-                      onToggle={() => setOpenPop(null)}
-                      onClose={() => setOpenPop(null)}
-                      isFr={isFr}
-                    />
-                  </div>
-                )}
-              </div>
+              {/* Where are you? (Pick-up) — first-letter autocomplete across Yaoundé & Douala */}
+              <MobilePlaceAutocomplete
+                id="bc-mob-pickup"
+                addonLabel={L("Où êtes-vous ?", "Where are you?")}
+                placeholder={L("Tapez un quartier (Yaoundé, Douala)…", "Type city or neighbourhood (Yaoundé, Douala)…")}
+                cities={cities}
+                place={pickup}
+                onChange={(p) => { setPickup(p); setFormError(""); }}
+              />
 
-              {/* Different drop-off location toggle */}
-              <button
-                type="button"
-                className="book-mob__diff-link"
-                onClick={() => setShowMobileDropoff((v) => !v)}
-              >
-                {showMobileDropoff
-                  ? L("Utiliser le même lieu de retour", "Use same drop-off location")
-                  : L("Besoin d'un autre lieu de retour ?", "Need a different drop-off location?")}
-              </button>
-
-              {showMobileDropoff && (
-                <div className="book-mob__split-wrap">
-                  <div className="book-mob__split-box">
-                    <span className="book-mob__addon">
-                      <i className="fa-solid fa-location-dot"></i>
-                      <span>{L("Retour", "Drop-off")}</span>
-                    </span>
-                    <button
-                      type="button"
-                      className={`book-mob__split-trigger ${placeLabel(destination) ? "has-val" : ""}`}
-                      onClick={() => setOpenPop((cur) => (cur === "mob-dest" ? null : "mob-dest"))}
-                    >
-                      {placeLabel(destination) || L("Entrer la destination", "Enter drop-off city or airport")}
-                    </button>
-                  </div>
-                  {openPop === "mob-dest" && (
-                    <div className="book-mob__pop-host">
-                      <PlacePopoverField
-                        id="bc-mob-dropoff"
-                        label={L("Lieu de retour", "Drop-off")}
-                        placeholder={L("Ville, quartier…", "City, neighbourhood…")}
-                        cities={cities}
-                        place={destination}
-                        onChange={(p) => { setDestination(p); setFormError(""); }}
-                        isOpen={true}
-                        onToggle={() => setOpenPop(null)}
-                        onClose={() => setOpenPop(null)}
-                        isFr={isFr}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* Where are you going? (Où allez-vous ?) — first-letter autocomplete across Yaoundé & Douala */}
+              <MobilePlaceAutocomplete
+                id="bc-mob-dropoff"
+                addonLabel={L("Où allez-vous ?", "Where to?")}
+                placeholder={L("Destination (Yaoundé, Douala)…", "Destination (Yaoundé, Douala)…")}
+                cities={cities}
+                place={destination}
+                onChange={(p) => { setDestination(p); setFormError(""); }}
+              />
 
               {/* Pick-up Date + Time */}
               <div className="book-mob__dt-row">
@@ -767,7 +876,7 @@ function BookCar() {
                     <option value="">{t("book_car_type_placeholder")}</option>
                     {vehicles.map((v) => (
                       <option key={v.key} value={v.key}>
-                        {v.name}{v.priceLabel ? ` — ${v.priceLabel}` : ""}
+                        {v.name}{v.priceLabel ? ` (${v.priceLabel})` : ""}
                       </option>
                     ))}
                   </select>
@@ -776,7 +885,7 @@ function BookCar() {
                 <PlacePopoverField
                   id="bc-pickup"
                   label={L("Prise en charge", "Pick-up")}
-                  placeholder={L("Ville, quartier (ex. Yaoundé — Omnisports)", "City, neighbourhood…")}
+                  placeholder={L("Ville, quartier (ex. Omnisports, Yaoundé)", "City, neighbourhood…")}
                   cities={cities}
                   place={pickup}
                   onChange={(p) => { setPickup(p); setFormError(""); }}

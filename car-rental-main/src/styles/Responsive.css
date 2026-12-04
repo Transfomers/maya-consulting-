@@ -1,5 +1,25 @@
 /* ═══ Correctifs responsive mobile (chargé en dernier) ═══ */
 
+/* Empêche tout défilement ou tremblement horizontal de la page sur téléphone */
+html,
+body,
+#root,
+.home-page-stack {
+  max-width: 100% !important;
+  overflow-x: clip !important;
+  overscroll-behavior-x: none;
+}
+
+@media (max-width: 767px) {
+  body {
+    touch-action: pan-y;
+  }
+  section {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+}
+
 /* Bandeau sombre « Réservez / Contactez notre conciergerie » : hauteur libre sur mobile */
 @media (max-width: 750px) {
   .book-banner {
