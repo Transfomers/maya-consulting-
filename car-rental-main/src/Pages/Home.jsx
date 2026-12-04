@@ -12,7 +12,7 @@ import Footer from "../components/Footer";
 
 function Home() {
   return (
-    <>
+    <div className="home-page-stack">
       <Hero />
       <BookCar />
       <PromoCars />
@@ -24,7 +24,7 @@ function Home() {
       <Faq />
       <Download />
       <Footer />
-    </>
+    </div>
   );
 }
 

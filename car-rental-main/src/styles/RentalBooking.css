@@ -669,3 +669,216 @@ body.dark-mode .bc-modal__grid input {
     text-align: center;
   }
 }
+
+
+/* ==========================================================================
+   MOBILE-FIRST QUICK RESERVATION CARD (Phone <= 767px appears FIRST on Home)
+   Desktop (> 767px) keeps Hero + 2-row horizontal .book-card-v2 unchanged.
+   ========================================================================== */
+.book-card-mobile {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .home-page-stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-page-stack #booking-section {
+    order: -1;
+    padding-top: 9.2rem;
+    padding-bottom: 1.6rem;
+    margin-top: 0;
+    background: #f8f9fb;
+  }
+
+  .home-page-stack #booking-section .book-card-v2 {
+    padding: 2rem 1.6rem 2.2rem;
+    border-radius: 6px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    background: #ffffff;
+  }
+
+  .home-page-stack #booking-section .book-card-v2__header,
+  .home-page-stack #booking-section .book-card-v2__form {
+    display: none;
+  }
+
+  .book-card-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+  }
+
+  .book-mob__select-wrap,
+  .book-mob__time-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .book-mob__car-select {
+    width: 100%;
+    height: 4.8rem;
+    padding: 0 3.6rem 0 1.4rem;
+    border: 1px solid #d4d4d8;
+    border-radius: 2px;
+    background: #ffffff;
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: #52525b;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .book-mob__caret {
+    position: absolute;
+    right: 1.2rem;
+    color: #a1a1aa;
+    pointer-events: none;
+    font-size: 1.3rem;
+  }
+
+  .book-mob__split-wrap {
+    position: relative;
+  }
+
+  .book-mob__split-box {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 4.4rem;
+    border: 1px solid #d4d4d8;
+    border-radius: 2px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+
+  .book-mob__addon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0 1.1rem;
+    background: #eeeeee;
+    color: #52525b;
+    font-size: 1.25rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border-right: 1px solid #e4e4e7;
+  }
+
+  .book-mob__addon i {
+    color: #71717a;
+    font-size: 1.15rem;
+  }
+
+  .book-mob__split-trigger {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: #ffffff;
+    text-align: left;
+    padding: 0 1.1rem;
+    font-size: 1.32rem;
+    font-weight: 600;
+    color: #c8102e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .book-mob__split-trigger.has-val {
+    color: #111827;
+  }
+
+  .book-mob__diff-link {
+    align-self: flex-start;
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin: -0.35rem 0 0.1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #52525b;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .book-mob__diff-link:hover {
+    color: #c8102e;
+  }
+
+  .book-mob__dt-row {
+    display: grid;
+    grid-template-columns: 1fr 10.6rem;
+    gap: 0.9rem;
+    align-items: stretch;
+  }
+
+  .book-mob__dt-date input[type="date"] {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: #ffffff;
+    padding: 0 0.85rem;
+    font-size: 1.28rem;
+    font-weight: 600;
+    color: #c8102e;
+    outline: none;
+  }
+
+  .book-mob__time-wrap select {
+    width: 100%;
+    height: 4.4rem;
+    padding: 0 2.6rem 0 1rem;
+    border: 1px solid #d4d4d8;
+    border-radius: 2px;
+    background: #ffffff;
+    font-size: 1.28rem;
+    font-weight: 600;
+    color: #c8102e;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .book-mob__pop-host {
+    margin-top: 0.6rem;
+  }
+
+  .book-mob__pop-host .book-card-v2__label-row,
+  .book-mob__pop-host .book-card-v2__trigger {
+    display: none;
+  }
+
+  .book-mob__pop-host .book-card-v2__popover {
+    position: static;
+    width: 100%;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+  }
+
+  .book-mob__cta {
+    width: 100%;
+    height: 5rem;
+    margin-top: 0.4rem;
+    border: none;
+    border-radius: 2px;
+    background: #c8102e;
+    color: #ffffff;
+    font-size: 1.48rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #e5e7eb;
+    transition: background 0.15s ease;
+  }
+
+  .book-mob__cta:hover,
+  .book-mob__cta:active {
+    background: #a90d26;
+  }
+}

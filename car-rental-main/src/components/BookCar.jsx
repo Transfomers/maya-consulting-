@@ -293,6 +293,7 @@ function BookCar() {
   const [pickup, setPickup] = useState(EMPTY_PLACE);
   const [destination, setDestination] = useState(EMPTY_PLACE);
   const [openPop, setOpenPop] = useState(null); // "pickup" | "dest" | null
+  const [showMobileDropoff, setShowMobileDropoff] = useState(false);
   const [pickDate, setPickDate] = useState("");
   const [pickTime, setPickTime] = useState("09:00");
   const [dropDate, setDropDate] = useState("");
@@ -431,9 +432,14 @@ function BookCar() {
       return;
     }
     if (!destination.cityId || (!destination.neighbourhoodId && !destination.neighbourhoodText.trim())) {
-      setFormError(L("Veuillez choisir la ville et le quartier de destination.", "Please select the destination city and neighbourhood."));
-      setOpenPop("dest");
-      return;
+      const isMobileViewport = typeof window !== "undefined" && window.innerWidth <= 767;
+      if (isMobileViewport && !showMobileDropoff) {
+        setDestination({ ...pickup });
+      } else {
+        setFormError(L("Veuillez choisir la ville et le quartier de destination.", "Please select the destination city and neighbourhood."));
+        setOpenPop("dest");
+        return;
+      }
     }
     if (!pickDate) {
       setFormError(L("Veuillez choisir la date de départ.", "Please select the pick-up date."));
@@ -496,23 +502,25 @@ function BookCar() {
     };
 
     try {
-      let refCode = "";
-      let summary = "";
-      let serverEstimate = estimatedTotal;
-
       const res = await fetch(`${API_BASE}/rental/request`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.reference) {
-        refCode = data.reference;
-        summary = data.summary || "";
-        if (data.estimate) serverEstimate = Number(data.estimate);
+      // Rien n'est confirmé ni enregistré tant que le serveur n'a pas accepté la demande
+      if (!res.ok || !data?.reference) {
+        const details = data?.errors ? Object.values(data.errors).join(" ") : data?.error || "";
+        setModalError(`${L(
+          "Votre demande n'a pas été enregistrée. Corrigez-la, réessayez ou contactez-nous sur WhatsApp.",
+          "Your request was not recorded. Correct it, retry or contact us on WhatsApp."
+        )} ${details}`.trim());
+        return;
       }
+      const refCode = data.reference;
+      const serverEstimate = data.estimate ? Number(data.estimate) : estimatedTotal;
 
-      const saved = saveOrderAndCustomerAccount({
+      saveOrderAndCustomerAccount({
         orderId: refCode,
         clientName: contact.name.trim(),
         phone: contact.phone.trim(),
@@ -531,12 +539,11 @@ function BookCar() {
         source: "Réserver un Véhicule (Accueil)"
       });
 
-      const finalRef = refCode || saved?.booking?.id || `3M-RES-${Date.now().toString().slice(-4)}`;
       const waText =
-        summary ||
-        `Bonjour 3M SERVICES,\nType : ${isRoundTrip ? "Aller-retour" : "Aller simple"}\n• Véhicule : ${selectedVehicle?.name}\n• Prise en charge : ${pickStr} (${pickDate} ${pickTime})\n• Destination : ${destStr}${isRoundTrip ? `\n• Retour : ${effectiveDropDate} ${dropTime}` : ""}\n• Nom : ${contact.name}\n• Tél : ${contact.phone}\n• Réf : ${finalRef}`;
+        data.summary ||
+        `Bonjour 3M SERVICES,\nType : ${isRoundTrip ? "Aller-retour" : "Aller simple"}\n• Véhicule : ${selectedVehicle?.name}\n• Prise en charge : ${pickStr} (${pickDate} ${pickTime})\n• Destination : ${destStr}${isRoundTrip ? `\n• Retour : ${effectiveDropDate} ${dropTime}` : ""}\n• Nom : ${contact.name}\n• Tél : ${contact.phone}\n• Réf : ${refCode}`;
 
-      setDone({ reference: finalRef, estimate: serverEstimate, summary: waText });
+      setDone({ reference: refCode, estimate: serverEstimate, summary: waText });
       requestKey.current = newKey();
     } catch (_) {
       setModalError(L("Connexion impossible. Réessayez ou contactez-nous sur WhatsApp.", "Connection failed. Please retry or use WhatsApp."));
@@ -584,6 +591,170 @@ function BookCar() {
                 <button type="button" onClick={() => setFormError("")} aria-label="Fermer">&times;</button>
               </div>
             )}
+
+            {/* PHONE-ONLY FIRST-FILL RESERVATION CARD (matches client mobile mockup) */}
+            <form className="book-card-mobile" onSubmit={handleSearch} noValidate>
+              <div className="book-mob__select-wrap">
+                <select
+                  aria-label={L("Choisir votre véhicule", "Select your car type")}
+                  className="book-mob__car-select"
+                  value={vehicleKey}
+                  onChange={(e) => { setVehicleKey(e.target.value); setFormError(""); }}
+                >
+                  <option value="">{L("Choisir votre véhicule", "Select your car type")}</option>
+                  {vehicles.map((v) => (
+                    <option key={`mob-${v.key}`} value={v.key}>
+                      {v.name}{v.priceLabel ? ` — ${v.priceLabel}` : ""}
+                    </option>
+                  ))}
+                </select>
+                <i className="fa-solid fa-caret-down book-mob__caret" aria-hidden="true"></i>
+              </div>
+
+              {/* Pick-up split box */}
+              <div className="book-mob__split-wrap">
+                <div className="book-mob__split-box">
+                  <span className="book-mob__addon">
+                    <i className="fa-solid fa-location-dot"></i>
+                    <span>{L("Prise en charge", "Pick-up")}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className={`book-mob__split-trigger ${placeLabel(pickup) ? "has-val" : ""}`}
+                    onClick={() => setOpenPop((cur) => (cur === "mob-pickup" ? null : "mob-pickup"))}
+                  >
+                    {placeLabel(pickup) || L("Entrer une ville ou un aéroport", "Enter a City or Airport")}
+                  </button>
+                </div>
+                {openPop === "mob-pickup" && (
+                  <div className="book-mob__pop-host">
+                    <PlacePopoverField
+                      id="bc-mob-pickup"
+                      label={L("Prise en charge", "Pick-up")}
+                      placeholder={L("Ville, quartier…", "City, neighbourhood…")}
+                      cities={cities}
+                      place={pickup}
+                      onChange={(p) => { setPickup(p); setFormError(""); }}
+                      isOpen={true}
+                      onToggle={() => setOpenPop(null)}
+                      onClose={() => setOpenPop(null)}
+                      isFr={isFr}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Different drop-off location toggle */}
+              <button
+                type="button"
+                className="book-mob__diff-link"
+                onClick={() => setShowMobileDropoff((v) => !v)}
+              >
+                {showMobileDropoff
+                  ? L("Utiliser le même lieu de retour", "Use same drop-off location")
+                  : L("Besoin d'un autre lieu de retour ?", "Need a different drop-off location?")}
+              </button>
+
+              {showMobileDropoff && (
+                <div className="book-mob__split-wrap">
+                  <div className="book-mob__split-box">
+                    <span className="book-mob__addon">
+                      <i className="fa-solid fa-location-dot"></i>
+                      <span>{L("Retour", "Drop-off")}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className={`book-mob__split-trigger ${placeLabel(destination) ? "has-val" : ""}`}
+                      onClick={() => setOpenPop((cur) => (cur === "mob-dest" ? null : "mob-dest"))}
+                    >
+                      {placeLabel(destination) || L("Entrer la destination", "Enter drop-off city or airport")}
+                    </button>
+                  </div>
+                  {openPop === "mob-dest" && (
+                    <div className="book-mob__pop-host">
+                      <PlacePopoverField
+                        id="bc-mob-dropoff"
+                        label={L("Lieu de retour", "Drop-off")}
+                        placeholder={L("Ville, quartier…", "City, neighbourhood…")}
+                        cities={cities}
+                        place={destination}
+                        onChange={(p) => { setDestination(p); setFormError(""); }}
+                        isOpen={true}
+                        onToggle={() => setOpenPop(null)}
+                        onClose={() => setOpenPop(null)}
+                        isFr={isFr}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Pick-up Date + Time */}
+              <div className="book-mob__dt-row">
+                <div className="book-mob__split-box book-mob__dt-date">
+                  <span className="book-mob__addon">
+                    <i className="fa-regular fa-calendar"></i>
+                    <span>{L("Départ", "Pick-up")}</span>
+                  </span>
+                  <input
+                    type="date"
+                    aria-label={L("Date de départ", "Pick-up date")}
+                    min={todayStr()}
+                    value={pickDate}
+                    onChange={(e) => {
+                      setPickDate(e.target.value);
+                      if (!dropDate || e.target.value > dropDate) setDropDate(e.target.value);
+                      setFormError("");
+                    }}
+                  />
+                </div>
+                <div className="book-mob__time-wrap">
+                  <select
+                    aria-label={L("Heure de départ", "Pick-up time")}
+                    value={pickTime}
+                    onChange={(e) => setPickTime(e.target.value)}
+                  >
+                    {TIME_SLOTS.map((ts) => (
+                      <option key={`mpt-${ts.value}`} value={ts.value}>{isFr ? ts.labelFr : ts.labelEn}</option>
+                    ))}
+                  </select>
+                  <i className="fa-solid fa-caret-down book-mob__caret" aria-hidden="true"></i>
+                </div>
+              </div>
+
+              {/* Drop-off Date + Time */}
+              <div className="book-mob__dt-row">
+                <div className="book-mob__split-box book-mob__dt-date">
+                  <span className="book-mob__addon">
+                    <i className="fa-regular fa-calendar"></i>
+                    <span>{L("Retour", "Drop-off")}</span>
+                  </span>
+                  <input
+                    type="date"
+                    aria-label={L("Date de retour", "Drop-off date")}
+                    min={pickDate || todayStr()}
+                    value={dropDate}
+                    onChange={(e) => { setDropDate(e.target.value); setFormError(""); }}
+                  />
+                </div>
+                <div className="book-mob__time-wrap">
+                  <select
+                    aria-label={L("Heure de retour", "Drop-off time")}
+                    value={dropTime}
+                    onChange={(e) => setDropTime(e.target.value)}
+                  >
+                    {TIME_SLOTS.map((ts) => (
+                      <option key={`mdt-${ts.value}`} value={ts.value}>{isFr ? ts.labelFr : ts.labelEn}</option>
+                    ))}
+                  </select>
+                  <i className="fa-solid fa-caret-down book-mob__caret" aria-hidden="true"></i>
+                </div>
+              </div>
+
+              <button type="submit" className="book-mob__cta">
+                {L("CONTINUER LA RÉSERVATION", "CONTINUE CAR RESERVATION")}
+              </button>
+            </form>
 
             <form className="book-card-v2__form" onSubmit={handleSearch} noValidate>
               {/* ROW 1 — Exactly 3 clean inputs: Car Type | Pick-up (popover) | Drop-off (popover) */}
