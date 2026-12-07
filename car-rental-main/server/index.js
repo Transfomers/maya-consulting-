@@ -216,14 +216,14 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Apple iOS Web Clip configuration profile — triggers native iOS permission prompt to install 3M Services icon
+// Apple iOS Web Clip configuration profile — inline header triggers native iOS Safari permission popup
 app.get("/api/install/ios.mobileconfig", (req, res) => {
   const profilePath = path.join(__dirname, "data", "3m-services.mobileconfig");
   if (!fs.existsSync(profilePath)) {
     return res.status(404).send("iOS install profile not found.");
   }
-  res.setHeader("Content-Type", "application/x-apple-aspen-config");
-  res.setHeader("Content-Disposition", 'attachment; filename="3M-Services.mobileconfig"');
+  res.setHeader("Content-Type", "application/x-apple-aspen-config; charset=utf-8");
+  res.setHeader("Content-Disposition", 'inline; filename="3M-Services.mobileconfig"');
   res.setHeader("Cache-Control", "no-store");
   return res.sendFile(profilePath);
 });

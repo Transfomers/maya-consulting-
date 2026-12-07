@@ -13,10 +13,12 @@ function InstallPage() {
   );
   const [installed, setInstalled] = useState(false);
   const [iosTriggered, setIosTriggered] = useState(false);
+  const [androidFallbackHint, setAndroidFallbackHint] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isIOSSafari = isIOS && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|WhatsApp|FBAN|FBAV|Instagram/i.test(ua);
   const isAndroid = /Android/i.test(ua);
   const isInAppBrowser = /WhatsApp|FBAN|FBAV|Instagram|Line|TikTok/i.test(ua);
   const isStandalone =
@@ -60,13 +62,12 @@ function InstallPage() {
       }
       setDeferredPrompt(null);
       window.__deferredInstallPrompt = null;
+    } else {
+      setAndroidFallbackHint(true);
     }
   };
 
-  const handleIosProfileInstall = () => {
-    setIosTriggered(true);
-    window.location.href = `${API_BASE}/install/ios.mobileconfig`;
-  };
+  const iosProfileUrl = `${API_BASE}/install/ios.mobileconfig`;
 
   const shareUrl = "https://3mservice.shop/install";
   const handleCopyLink = () => {
@@ -177,69 +178,86 @@ function InstallPage() {
           </div>
         ) : isIOS ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
-            <button
-              type="button"
-              onClick={handleIosProfileInstall}
-              style={{
-                width: "100%",
-                padding: "1.45rem 1.8rem",
-                borderRadius: "12px",
-                border: "none",
-                background: "#E20713",
-                color: "#ffffff",
-                fontSize: "1.55rem",
-                fontWeight: 800,
-                cursor: "pointer",
-                boxShadow: "0 10px 22px rgba(226, 7, 19, 0.28)"
-              }}
-            >
-              <i className="fa-brands fa-apple" style={{ marginRight: "0.7rem" }}></i>
-              {L("Installer l'icône sur iPhone / iPad", "Install Icon on iPhone / iPad")}
-            </button>
+            {isIOSSafari ? (
+              <a
+                href={iosProfileUrl}
+                onClick={() => setIosTriggered(true)}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  padding: "1.45rem 1.8rem",
+                  borderRadius: "12px",
+                  border: "none",
+                  background: "#E20713",
+                  color: "#ffffff",
+                  fontSize: "1.55rem",
+                  fontWeight: 800,
+                  textDecoration: "none",
+                  cursor: "pointer",
+                  boxShadow: "0 10px 22px rgba(226, 7, 19, 0.28)"
+                }}
+              >
+                <i className="fa-brands fa-apple" style={{ marginRight: "0.7rem" }}></i>
+                {L("Autoriser et installer sur iPhone", "Allow & Install on iPhone")}
+              </a>
+            ) : (
+              <div
+                style={{
+                  background: "#fff1f2",
+                  border: "1px solid #fecdd3",
+                  color: "#9f1239",
+                  borderRadius: "12px",
+                  padding: "1.3rem 1.4rem",
+                  fontSize: "1.32rem",
+                  fontWeight: 700,
+                  lineHeight: 1.5
+                }}
+              >
+                <i className="fa-brands fa-safari" style={{ marginRight: "0.5rem" }}></i>
+                {L(
+                  "Sur iPhone, ouvrez ce lien dans Safari (icône boussole en bas) pour installer l'icône 3M Services.",
+                  "On iPhone, open this link in Safari to install the 3M Services icon."
+                )}
+              </div>
+            )}
 
+            {/* Fastest direct Safari Home Screen method (no Settings needed) */}
             <div
               style={{
-                background: "#fffbeb",
-                border: "1px solid #fde68a",
-                color: "#92400e",
+                background: "#f8fafc",
+                border: "2px solid #E20713",
                 borderRadius: "12px",
-                padding: "1.3rem 1.5rem",
-                fontSize: "1.32rem",
+                padding: "1.35rem 1.5rem",
+                fontSize: "1.34rem",
+                color: "#0f172a",
                 textAlign: "left",
                 lineHeight: 1.65
               }}
             >
-              <strong>{L("Étapes sur iPhone / iPad :", "Steps on iPhone / iPad:")}</strong>
-              <div><strong>1.</strong> {L("Appuyez sur le bouton rouge ci-dessus puis sur « Autoriser ».", "Tap the red button above, then tap 'Allow'.")}</div>
-              <div><strong>2.</strong> {L("Ouvrez Réglages → Profil téléchargé.", "Open Settings → Profile Downloaded.")}</div>
-              <div><strong>3.</strong> {L("Appuyez sur « Installer » pour ajouter l'icône 3M Services dans votre menu.", "Tap 'Install' to add the 3M Services icon to your home screen.")}</div>
+              <strong style={{ color: "#E20713" }}>
+                {L("Méthode la plus rapide sur iPhone (Safari) :", "Fastest method on iPhone (Safari):")}
+              </strong>
+              <div><strong>1.</strong> {L("Appuyez sur Partager (icône ⬆️ en bas de Safari).", "Tap Share (⬆️ icon at the bottom of Safari).")}</div>
+              <div><strong>2.</strong> {L("Choisissez « Sur l'écran d'accueil » puis « Ajouter ».", "Tap 'Add to Home Screen' then 'Add'.")}</div>
             </div>
 
             {iosTriggered && (
-              <div style={{ fontSize: "1.28rem", fontWeight: 700, color: "#027a48" }}>
-                <i className="fa-solid fa-circle-check" style={{ marginRight: "0.45rem" }}></i>
-                {L("Téléchargement du profil lancé ! Suivez les étapes 1 à 3 ci-dessus.", "Profile download started! Follow steps 1 to 3 above.")}
+              <div
+                style={{
+                  background: "#fffbeb",
+                  border: "1px solid #fde68a",
+                  color: "#92400e",
+                  borderRadius: "12px",
+                  padding: "1.2rem 1.4rem",
+                  fontSize: "1.28rem",
+                  textAlign: "left",
+                  lineHeight: 1.6
+                }}
+              >
+                <strong>{L("Si le profil iOS s'est téléchargé :", "If the iOS profile downloaded:")}</strong>
+                <div>{L("Appuyez sur « Autoriser » → ouvrez Réglages → Profil téléchargé → Installer.", "Tap 'Allow' → open Settings → Profile Downloaded → Install.")}</div>
               </div>
             )}
-
-            <div
-              style={{
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: "12px",
-                padding: "1.2rem 1.4rem",
-                fontSize: "1.28rem",
-                color: "#475569",
-                textAlign: "left",
-                lineHeight: 1.5
-              }}
-            >
-              <strong>{L("Ou via Safari :", "Or via Safari:")}</strong>{" "}
-              {L(
-                "Appuyez sur Partager (icône carré + flèche) puis « Sur l'écran d'accueil ».",
-                "Tap Share (square with arrow) then 'Add to Home Screen'."
-              )}
-            </div>
           </div>
         ) : isAndroid && isInAppBrowser ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
@@ -289,6 +307,24 @@ function InstallPage() {
               <i className="fa-solid fa-download" style={{ marginRight: "0.7rem" }}></i>
               {L("Autoriser et installer 3M Services", "Allow & Install 3M Services")}
             </button>
+            {androidFallbackHint && (
+              <div
+                style={{
+                  background: "#fffbeb",
+                  border: "1px solid #fde68a",
+                  color: "#92400e",
+                  borderRadius: "12px",
+                  padding: "1.1rem 1.3rem",
+                  fontSize: "1.3rem",
+                  fontWeight: 700
+                }}
+              >
+                {L(
+                  "Appuyez sur le menu du navigateur (⋮ en haut à droite) puis sur « Installer l'application ».",
+                  "Tap your browser menu (⋮ top-right) then tap 'Install app'."
+                )}
+              </div>
+            )}
             <div
               style={{
                 background: "#f8fafc",
