@@ -24,6 +24,8 @@ function PwaInstallPrompt() {
     // Capture beforeinstallprompt event on Android / Chrome
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
+      window.__deferredInstallPrompt = e;
+      window.dispatchEvent(new Event("3m-pwa-prompt-ready"));
       setDeferredPrompt(e);
       if (!sessionStorage.getItem("3m_pwa_dismissed")) {
         setShowPrompt(true);
@@ -73,7 +75,7 @@ function PwaInstallPrompt() {
     sessionStorage.setItem("3m_pwa_dismissed", "true");
   };
 
-  if (isStandalone || !showPrompt) {
+  if (isStandalone || !showPrompt || (typeof window !== "undefined" && /^\/(install|app-install)/.test(window.location.pathname))) {
     return null;
   }
 

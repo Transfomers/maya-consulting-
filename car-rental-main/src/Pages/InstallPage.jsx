@@ -24,6 +24,11 @@ function InstallPage() {
     (window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator?.standalone === true);
 
   useEffect(() => {
+    const syncGlobalPrompt = () => {
+      if (window.__deferredInstallPrompt) {
+        setDeferredPrompt(window.__deferredInstallPrompt);
+      }
+    };
     const onBeforeInstall = (e) => {
       e.preventDefault();
       window.__deferredInstallPrompt = e;
@@ -34,9 +39,12 @@ function InstallPage() {
       setDeferredPrompt(null);
       window.__deferredInstallPrompt = null;
     };
+    syncGlobalPrompt();
+    window.addEventListener("3m-pwa-prompt-ready", syncGlobalPrompt);
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      window.removeEventListener("3m-pwa-prompt-ready", syncGlobalPrompt);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -189,22 +197,28 @@ function InstallPage() {
               {L("Installer l'icône sur iPhone / iPad", "Install Icon on iPhone / iPad")}
             </button>
 
+            <div
+              style={{
+                background: "#fffbeb",
+                border: "1px solid #fde68a",
+                color: "#92400e",
+                borderRadius: "12px",
+                padding: "1.3rem 1.5rem",
+                fontSize: "1.32rem",
+                textAlign: "left",
+                lineHeight: 1.65
+              }}
+            >
+              <strong>{L("Étapes sur iPhone / iPad :", "Steps on iPhone / iPad:")}</strong>
+              <div><strong>1.</strong> {L("Appuyez sur le bouton rouge ci-dessus puis sur « Autoriser ».", "Tap the red button above, then tap 'Allow'.")}</div>
+              <div><strong>2.</strong> {L("Ouvrez Réglages → Profil téléchargé.", "Open Settings → Profile Downloaded.")}</div>
+              <div><strong>3.</strong> {L("Appuyez sur « Installer » pour ajouter l'icône 3M Services dans votre menu.", "Tap 'Install' to add the 3M Services icon to your home screen.")}</div>
+            </div>
+
             {iosTriggered && (
-              <div
-                style={{
-                  background: "#fffbeb",
-                  border: "1px solid #fde68a",
-                  color: "#92400e",
-                  borderRadius: "12px",
-                  padding: "1.2rem 1.4rem",
-                  fontSize: "1.3rem",
-                  textAlign: "left",
-                  lineHeight: 1.55
-                }}
-              >
-                <strong>{L("Finalisez en 2 secondes :", "Finish in 2 seconds:")}</strong>
-                <div>1. {L("Appuyez sur « Autoriser » dans la fenêtre iOS.", "Tap 'Allow' in the iOS popup.")}</div>
-                <div>2. {L("Ouvrez Réglages → Profil téléchargé → Installer.", "Open Settings → Profile Downloaded → Install.")}</div>
+              <div style={{ fontSize: "1.28rem", fontWeight: 700, color: "#027a48" }}>
+                <i className="fa-solid fa-circle-check" style={{ marginRight: "0.45rem" }}></i>
+                {L("Téléchargement du profil lancé ! Suivez les étapes 1 à 3 ci-dessus.", "Profile download started! Follow steps 1 to 3 above.")}
               </div>
             )}
 
@@ -256,44 +270,42 @@ function InstallPage() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
-            {deferredPrompt ? (
-              <button
-                type="button"
-                onClick={handleAndroidInstall}
-                style={{
-                  width: "100%",
-                  padding: "1.45rem 1.8rem",
-                  borderRadius: "12px",
-                  border: "none",
-                  background: "#E20713",
-                  color: "#ffffff",
-                  fontSize: "1.55rem",
-                  fontWeight: 800,
-                  cursor: "pointer",
-                  boxShadow: "0 10px 22px rgba(226, 7, 19, 0.28)"
-                }}
-              >
-                <i className="fa-solid fa-download" style={{ marginRight: "0.7rem" }}></i>
-                {L("Installer l'application 3M Services", "Install 3M Services App")}
-              </button>
-            ) : (
-              <div
-                style={{
-                  background: "#f8fafc",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "12px",
-                  padding: "1.4rem",
-                  fontSize: "1.35rem",
-                  color: "#334155",
-                  lineHeight: 1.55
-                }}
-              >
-                {L(
-                  "Dans Chrome / Edge, ouvrez le menu (⋮) puis appuyez sur « Installer l'application » pour ajouter l'icône 3M Services.",
-                  "In Chrome / Edge, open the menu (⋮) and tap 'Install app' to add the 3M Services icon."
-                )}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={handleAndroidInstall}
+              style={{
+                width: "100%",
+                padding: "1.45rem 1.8rem",
+                borderRadius: "12px",
+                border: "none",
+                background: "#E20713",
+                color: "#ffffff",
+                fontSize: "1.55rem",
+                fontWeight: 800,
+                cursor: "pointer",
+                boxShadow: "0 10px 22px rgba(226, 7, 19, 0.28)"
+              }}
+            >
+              <i className="fa-solid fa-download" style={{ marginRight: "0.7rem" }}></i>
+              {L("Autoriser et installer 3M Services", "Allow & Install 3M Services")}
+            </button>
+            <div
+              style={{
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: "12px",
+                padding: "1.35rem 1.5rem",
+                fontSize: "1.32rem",
+                color: "#334155",
+                textAlign: "left",
+                lineHeight: 1.65
+              }}
+            >
+              <strong>{L("Étapes d'installation :", "Installation steps:")}</strong>
+              <div><strong>1.</strong> {L("Appuyez sur le bouton rouge « Autoriser et installer 3M Services » ci-dessus.", "Tap the red 'Allow & Install 3M Services' button above.")}</div>
+              <div><strong>2.</strong> {L("Confirmez « Installer » dans la fenêtre qui s'affiche.", "Confirm 'Install' in the popup that appears.")}</div>
+              <div><strong>3.</strong> {L("Si la fenêtre ne s'ouvre pas, ouvrez le menu Chrome (⋮) → « Installer l'application ».", "If the popup does not open, tap the Chrome menu (⋮) → 'Install app'.")}</div>
+            </div>
           </div>
         )}
 
