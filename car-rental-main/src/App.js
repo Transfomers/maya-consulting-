@@ -25,6 +25,7 @@ import "./styles/Forms.css";
 import ChatPage from "./Pages/ChatPage";
 import AccountPage from "./Pages/AccountPage";
 import ClientAuthPage from "./Pages/ClientAuthPage";
+import InstallPage from "./Pages/InstallPage";
 import { initNotificationAudioUnlock } from "./utils/notificationSound";
 import { restoreClientSession, getCurrentClient } from "./utils/customerAccounts";
 import { recognizeVisitor, linkVisitorToAuthenticatedAccount } from "./utils/visitorRecognition";
@@ -108,6 +109,8 @@ function App() {
         <Route path="client/change-password" element={<ClientAuthPage mode="change-password" />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/:tab" element={<AccountPage />} />
+        <Route path="install" element={<InstallPage />} />
+        <Route path="app-install" element={<InstallPage />} />
         {/* Admin routes forward strictly to the dedicated Flask Admin Portal */}
         <Route path="admin" element={<AdminRedirect />} />
         <Route path="admin/*" element={<AdminRedirect />} />
