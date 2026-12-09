@@ -168,6 +168,7 @@
                                 style="width: 14px; height: 14px;">
                         </th>
                         <th style="width: 50px;">ID</th>
+                        <th style="width: 78px;">Photo</th>
                         <th style="min-width: 120px;">Pôle / Division</th>
                         <th style="min-width: 130px;">Immatriculation</th>
                         <th style="min-width: 100px;">Marque</th>
@@ -189,6 +190,21 @@
                                 style="width: 14px; height: 14px;">
                         </td>
                         <td class="fw-bold text-dark">#{{ bus.id }}</td>
+                        <td>
+                            {% set b_photo = bus_photos.get(bus.id) if bus_photos else '' %}
+                            <a href="{{ url_for('admin.edit_bus', id=bus.id) }}" title="Modifier la photo du véhicule"
+                                class="d-inline-block text-decoration-none">
+                                {% if b_photo %}
+                                <img src="{{ b_photo }}" alt="{{ bus.model }}"
+                                    style="width: 62px; height: 42px; object-fit: cover; border-radius: 7px; border: 1px solid #e2e8f0; background: #f8fafc;">
+                                {% else %}
+                                <div class="d-flex align-items-center justify-content-center rounded-2 border bg-light text-muted"
+                                    style="width: 62px; height: 42px; font-size: 0.72rem;" title="Ajouter une photo">
+                                    <i class="bi bi-camera"></i>
+                                </div>
+                                {% endif %}
+                            </a>
+                        </td>
                         <td>
                             {% if bus.division == '3MCONSULTING' %}
                             <span class="badge border fw-semibold badge-division-consulting"

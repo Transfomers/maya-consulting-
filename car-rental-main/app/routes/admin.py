@@ -2663,20 +2663,204 @@ def delete_driver(id):
     return redirect(url_for('admin.drivers'))
 
 # === AGENCY ADMIN: CRUD BUSES ===
+ALLOWED_VEHICLE_PHOTO_EXTS = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'}
+_BUS_PHOTO_SCHEMA_CHECKED = False
+
+
+def _ensure_bus_photo_columns():
+    """Ensure image_url and photos_json exist on the bus table without breaking existing SQLite DBs."""
+    global _BUS_PHOTO_SCHEMA_CHECKED
+    if _BUS_PHOTO_SCHEMA_CHECKED:
+        return
+    try:
+        cols = {
+            row[1] for row in db.session.execute(db.text("PRAGMA table_info(bus)")).fetchall()
+        }
+        changed = False
+        if 'image_url' not in cols:
+            db.session.execute(db.text("ALTER TABLE bus ADD COLUMN image_url VARCHAR(500)"))
+            changed = True
+        if 'photos_json' not in cols:
+            db.session.execute(db.text("ALTER TABLE bus ADD COLUMN photos_json TEXT"))
+            changed = True
+        if changed:
+            db.session.commit()
+        _BUS_PHOTO_SCHEMA_CHECKED = True
+    except Exception as _e:
+        db.session.rollback()
+        current_app.logger.warning(f"[_ensure_bus_photo_columns] {_e}")
+
+
+def _vehicle_uploads_dir():
+    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    d = os.path.join(project_root, 'public', 'uploads', 'vehicles')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _save_vehicle_photo_file(file_storage, prefix='veh'):
+    if not file_storage or not getattr(file_storage, 'filename', ''):
+        return None
+    import uuid as _uuid
+    from werkzeug.utils import secure_filename
+    raw_name = secure_filename(file_storage.filename)
+    if '.' not in raw_name:
+        return None
+    ext = raw_name.rsplit('.', 1)[1].lower()
+    if ext not in ALLOWED_VEHICLE_PHOTO_EXTS:
+        return None
+    unique_name = f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S')}_{_uuid.uuid4().hex[:8]}.{ext}"
+    dest = os.path.join(_vehicle_uploads_dir(), unique_name)
+    file_storage.save(dest)
+    return f"/uploads/vehicles/{unique_name}"
+
+
+def _load_express_cars():
+    try:
+        import json as _json
+        db_path = current_app.config.get('EXPRESS_DB_JSON')
+        if db_path and os.path.exists(db_path):
+            with open(db_path, 'r', encoding='utf-8') as f:
+                return _json.load(f).get('cars', []) or []
+    except Exception:
+        pass
+    return []
+
+
+def _match_express_car(bus, exp_cars):
+    target_id = f"bus-{bus.id}"
+    target_plate = (bus.bus_number or '').strip().lower()
+    target_model = (bus.model or '').strip().lower()
+    for car in exp_cars:
+        if str(car.get('id') or '').lower() == target_id:
+            return car
+    if target_plate:
+        for car in exp_cars:
+            if (car.get('plate') or '').strip().lower() == target_plate:
+                return car
+    if target_model:
+        for car in exp_cars:
+            c_name = (car.get('name') or '').lower()
+            c_model = (car.get('model') or '').lower()
+            if target_model in c_name or c_name in target_model or target_model in c_model:
+                return car
+    return None
+
+
+def _get_bus_photos_info(bus, exp_cars=None):
+    """Return (main_photo_url, gallery_urls_list) combining Bus DB columns and db.json fallback."""
+    main_photo = (bus.image_url or '').strip()
+    gallery = list(bus.photo_list)
+    if not main_photo or not gallery:
+        cars = exp_cars if exp_cars is not None else _load_express_cars()
+        matched = _match_express_car(bus, cars)
+        if matched:
+            if not main_photo:
+                main_photo = (matched.get('img') or matched.get('image') or '').strip()
+            for u in (matched.get('photos') or []):
+                if isinstance(u, str) and u.strip() and u.strip() not in gallery:
+                    gallery.append(u.strip())
+    if main_photo and main_photo not in gallery:
+        gallery.insert(0, main_photo)
+    return main_photo, gallery
+
+
+def _sync_bus_to_express_db(bus):
+    """Synchronize vehicle specs, promo fields, and photos into Express server/data/db.json."""
+    try:
+        import json as _json
+        db_path = current_app.config.get('EXPRESS_DB_JSON')
+        if not db_path or not os.path.exists(db_path):
+            return
+        with open(db_path, 'r', encoding='utf-8') as f:
+            exp_db = _json.load(f)
+        cars = exp_db.setdefault('cars', [])
+        matched = _match_express_car(bus, cars)
+
+        main_photo = (bus.image_url or '').strip()
+        gallery = list(bus.photo_list)
+        if main_photo and main_photo not in gallery:
+            gallery.insert(0, main_photo)
+
+        display_name = f"{bus.brand or ''} {bus.model or ''}".strip() or bus.model or bus.bus_number
+        price_val = bus.promo_price or bus.regular_price or 100000
+        status_label = 'Disponible' if bus.status == 'active' else 'Maintenance'
+
+        if matched is not None:
+            matched['plate'] = bus.bus_number
+            matched['brand'] = bus.brand or matched.get('brand') or 'Toyota'
+            matched['mark'] = bus.brand or matched.get('mark') or 'Toyota'
+            matched['model'] = bus.model or matched.get('model')
+            matched['seats'] = f"{bus.capacity} places"
+            matched['status'] = status_label
+            matched['isPromo'] = bool(bus.is_promo)
+            if bus.promo_price:
+                matched['promoPrice'] = bus.promo_price
+                matched['pricePerDay'] = bus.promo_price
+                matched['price'] = f"{bus.promo_price:,}".replace(',', ' ') + " FCFA / jour"
+            if bus.regular_price:
+                matched['regularPrice'] = bus.regular_price
+                if not bus.promo_price:
+                    matched['pricePerDay'] = bus.regular_price
+                    matched['price'] = f"{bus.regular_price:,}".replace(',', ' ') + " FCFA / jour"
+            if bus.promo_badge:
+                matched['promoBadge'] = bus.promo_badge
+            if main_photo:
+                matched['img'] = main_photo
+                matched['image'] = main_photo
+            if gallery:
+                matched['photos'] = gallery
+        else:
+            fallback_img = main_photo or '/images/cars/toyota-landcruiser-v8-black.webp'
+            cars.append({
+                'id': f"bus-{bus.id}",
+                'name': display_name,
+                'model': bus.model or display_name,
+                'brand': bus.brand or 'Toyota',
+                'mark': bus.brand or 'Toyota',
+                'category': 'SUV 4x4',
+                'price': f"{price_val:,}".replace(',', ' ') + " FCFA / jour",
+                'pricePerDay': price_val,
+                'seats': f"{bus.capacity} places",
+                'status': status_label,
+                'plate': bus.bus_number,
+                'img': fallback_img,
+                'image': fallback_img,
+                'photos': gallery or [fallback_img],
+                'isPromo': bool(bus.is_promo),
+                'promoPrice': bus.promo_price,
+                'regularPrice': bus.regular_price,
+                'promoBadge': bus.promo_badge or '',
+                'description': f"{display_name} — {price_val:,}".replace(',', ' ') + " FCFA / jour.",
+            })
+
+        with atomic_write(db_path) as f:
+            _json.dump(exp_db, f, indent=2, ensure_ascii=False)
+    except Exception as _e:
+        current_app.logger.warning(f"Error syncing bus to db.json: {_e}")
+
+
 @admin.route('/admin/buses')
 @login_required
 @admin_required
 def buses():
+    _ensure_bus_photo_columns()
     if current_user.role == 'super_admin':
         buses = Bus.query.filter_by(is_deleted=False).all()
     else:
         buses = Bus.query.filter_by(agency_id=current_user.agency_id, is_deleted=False).all()
-    return render_template('admin/buses.html', buses=buses)
+    exp_cars = _load_express_cars()
+    bus_photos = {}
+    for b in buses:
+        main_p, _gal = _get_bus_photos_info(b, exp_cars)
+        bus_photos[b.id] = main_p
+    return render_template('admin/buses.html', buses=buses, bus_photos=bus_photos)
 
 @admin.route('/admin/add_bus', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def add_bus():
+    _ensure_bus_photo_columns()
     if request.method == 'POST':
         bus_number = request.form.get('bus_number')
         brand = request.form.get('brand')
@@ -2692,10 +2876,24 @@ def add_bus():
             return redirect(url_for('admin.add_bus'))
         
         try:
+            import json as _json
             capacity = int(capacity)
             last_maintenance_date = datetime.strptime(last_maintenance_date_str, '%Y-%m-%d') if last_maintenance_date_str else None
             division = request.form.get('division', 'LOCATION').strip()
             release_date = request.form.get('release_date', '').strip()
+
+            # Handle vehicle photos upload
+            main_photo_url = _save_vehicle_photo_file(request.files.get('vehicle_photo'), prefix='veh_main')
+            gallery_urls = []
+            if main_photo_url:
+                gallery_urls.append(main_photo_url)
+            for extra_file in request.files.getlist('vehicle_gallery_photos'):
+                saved_url = _save_vehicle_photo_file(extra_file, prefix='veh_gal')
+                if saved_url and saved_url not in gallery_urls:
+                    gallery_urls.append(saved_url)
+            if not main_photo_url and gallery_urls:
+                main_photo_url = gallery_urls[0]
+
             bus = Bus(
                 bus_number=bus_number, 
                 brand=brand, 
@@ -2707,6 +2905,8 @@ def add_bus():
                 agency_id=int(agency_id),
                 division=division,
                 release_date=release_date,
+                image_url=main_photo_url,
+                photos_json=_json.dumps(gallery_urls) if gallery_urls else None,
                 is_promo=('is_promo' in request.form),
                 promo_price=request.form.get('promo_price', type=int),
                 regular_price=request.form.get('regular_price', type=int),
@@ -2719,7 +2919,8 @@ def add_bus():
                 if driver:
                     driver.current_bus_id = bus.id
             db.session.commit()
-            
+
+            _sync_bus_to_express_db(bus)
             log_audit("BUS_CREATED", "Bus", bus.id, f"Registered VIP vehicle: {bus.bus_number} under agency {bus.agency_id}")
             
             flash(f"Véhicule VIP {bus.brand or ''} {bus.model} ({bus.bus_number}) ajouté avec succès à la flotte 3M !", 'success')
@@ -2740,6 +2941,7 @@ def add_bus():
 @login_required
 @admin_required
 def edit_bus(id):
+    _ensure_bus_photo_columns()
     bus = Bus.query.filter_by(id=id, is_deleted=False).first_or_404()
     
     # Scope check
@@ -2748,6 +2950,7 @@ def edit_bus(id):
         return redirect(url_for('admin.buses'))
         
     if request.method == 'POST':
+        import json as _json
         bus.bus_number = request.form.get('bus_number')
         bus.brand = request.form.get('brand')
         bus.model = request.form.get('model')
@@ -2779,6 +2982,41 @@ def edit_bus(id):
         if promo_badge_val:
             bus.promo_badge = promo_badge_val
 
+        # Vehicle photo updates (add / replace / remove)
+        current_main, current_gallery = _get_bus_photos_info(bus)
+        removed_set = set(request.form.getlist('remove_photos'))
+        updated_gallery = [u for u in current_gallery if u not in removed_set]
+
+        if request.form.get('clear_main_photo') == '1' and current_main in updated_gallery:
+            updated_gallery = [u for u in updated_gallery if u != current_main]
+            current_main = ''
+        elif current_main in removed_set:
+            current_main = ''
+
+        new_main_url = _save_vehicle_photo_file(request.files.get('vehicle_photo'), prefix='veh_main')
+        if new_main_url:
+            current_main = new_main_url
+            updated_gallery = [new_main_url] + [u for u in updated_gallery if u != new_main_url]
+
+        new_gallery_added = False
+        for extra_file in request.files.getlist('vehicle_gallery_photos'):
+            saved_url = _save_vehicle_photo_file(extra_file, prefix='veh_gal')
+            if saved_url and saved_url not in updated_gallery:
+                updated_gallery.append(saved_url)
+                new_gallery_added = True
+
+        set_main = (request.form.get('set_main_photo') or '').strip()
+        if set_main and set_main in updated_gallery and not new_main_url:
+            current_main = set_main
+            updated_gallery = [set_main] + [u for u in updated_gallery if u != set_main]
+
+        if not current_main and updated_gallery:
+            current_main = updated_gallery[0]
+
+        if new_main_url or removed_set or new_gallery_added or set_main or request.form.get('clear_main_photo') == '1':
+            bus.image_url = current_main or None
+            bus.photos_json = _json.dumps(updated_gallery) if updated_gallery else None
+
         # Sync Driver's current_bus_id
         if old_driver_name != bus.driver_name:
             if old_driver_name:
@@ -2792,31 +3030,7 @@ def edit_bus(id):
 
         db.session.commit()
 
-        # Synchronize with Express backend server/data/db.json
-        try:
-            import json as _json
-            db_path = current_app.config['EXPRESS_DB_JSON']
-            if os.path.exists(db_path):
-                with open(db_path, 'r', encoding='utf-8') as f:
-                    exp_db = _json.load(f)
-                cars = exp_db.get('cars', [])
-                target_model = (bus.model or '').lower().strip()
-                for car in cars:
-                    c_name = (car.get('name') or '').lower()
-                    c_model = (car.get('model') or '').lower()
-                    if (target_model and (target_model in c_name or c_name in target_model or target_model in c_model)) or (car.get('plate') and car.get('plate') == bus.bus_number):
-                        car['isPromo'] = bus.is_promo
-                        if bus.promo_price:
-                            car['promoPrice'] = bus.promo_price
-                            car['pricePerDay'] = bus.promo_price
-                        if bus.regular_price:
-                            car['regularPrice'] = bus.regular_price
-                        if bus.promo_badge:
-                            car['promoBadge'] = bus.promo_badge
-                with atomic_write(db_path) as f:
-                    _json.dump(exp_db, f, indent=2, ensure_ascii=False)
-        except Exception as _e:
-            current_app.logger.warning(f"Error syncing promo car to db.json: {_e}")
+        _sync_bus_to_express_db(bus)
         log_audit("BUS_EDITED", "Bus", bus.id, f"Modified VIP vehicle specs: {bus.bus_number}")
         flash(f"Véhicule VIP {bus.brand or ''} {bus.model} ({bus.bus_number}) modifié avec succès !", 'success')
         return redirect(url_for('admin.buses'))
@@ -2827,7 +3041,15 @@ def edit_bus(id):
     else:
         drivers = Driver.query.filter_by(agency_id=current_user.agency_id, is_deleted=False).all()
         agencies = []
-    return render_template('admin/edit_bus.html', bus=bus, agencies=agencies, drivers=drivers)
+    current_photo, current_gallery = _get_bus_photos_info(bus)
+    return render_template(
+        'admin/edit_bus.html',
+        bus=bus,
+        agencies=agencies,
+        drivers=drivers,
+        current_photo=current_photo,
+        current_gallery=current_gallery,
+    )
 
 @admin.route('/admin/bus/toggle_maintenance/<int:id>', methods=['POST'])
 @login_required

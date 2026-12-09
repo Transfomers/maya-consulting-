@@ -3211,6 +3211,108 @@
     })();
     </script>
     {% endif %}
+    <script>
+    /* 3M SERVICES — Global Phone Number Indicative (+237) & Auto-Separation */
+    (function () {
+        var THREE_DIGIT_CODES = ['237','241','242','243','235','236','240','225','221','228','229','226','223','224','234','233','212','213','216','250','254','255'];
+        var TWO_DIGIT_CODES = ['33','32','41','44','49','39','34','31','27','20'];
+
+        function groupDigits(digits, pattern) {
+            var parts = [], idx = 0;
+            for (var i = 0; i < pattern.length && idx < digits.length; i++) {
+                parts.push(digits.slice(idx, idx + pattern[i]));
+                idx += pattern[i];
+            }
+            while (idx < digits.length) {
+                parts.push(digits.slice(idx, idx + 2));
+                idx += 2;
+            }
+            return parts.join(' ');
+        }
+
+        function formatPhone(raw, isDeleting) {
+            if (!raw) return '';
+            var trimmed = String(raw).trim();
+            if (!trimmed) return '';
+            if (isDeleting && /^(\+?2?3?7?\s*|\+\s*)$/.test(trimmed)) {
+                return trimmed === '+' ? '+' : '';
+            }
+            if (trimmed === '+') return '+';
+
+            var hasPlus = trimmed.indexOf('+') === 0 || trimmed.indexOf('00') === 0;
+            var digits = trimmed.replace(/\D/g, '');
+            if (trimmed.indexOf('00') === 0) digits = digits.slice(2);
+            if (!digits) return hasPlus ? '+' : '';
+
+            if (hasPlus) {
+                if (digits.length <= 3) return '+' + digits;
+                if (digits.indexOf('237') === 0) {
+                    var r237 = digits.slice(3, 12);
+                    return r237 ? '+237 ' + groupDigits(r237, [3, 2, 2, 2]) : '+237';
+                }
+                if (digits.indexOf('1') === 0) {
+                    return '+1 ' + groupDigits(digits.slice(1, 11), [3, 3, 4]);
+                }
+                for (var i = 0; i < THREE_DIGIT_CODES.length; i++) {
+                    var c3 = THREE_DIGIT_CODES[i];
+                    if (digits.indexOf(c3) === 0) {
+                        var r3 = digits.slice(3, 13);
+                        return '+' + c3 + (r3 ? ' ' + groupDigits(r3, [2, 2, 2, 2, 2]) : '');
+                    }
+                }
+                for (var j = 0; j < TWO_DIGIT_CODES.length; j++) {
+                    var c2 = TWO_DIGIT_CODES[j];
+                    if (digits.indexOf(c2) === 0) {
+                        var r2 = digits.slice(2, 12);
+                        if (c2 === '33') return '+33 ' + groupDigits(r2, [1, 2, 2, 2, 2]);
+                        return '+' + c2 + (r2 ? ' ' + groupDigits(r2, [3, 2, 2, 2]) : '');
+                    }
+                }
+                var cc = digits.slice(0, 3);
+                var rg = digits.slice(3, 15);
+                return '+' + cc + (rg ? ' ' + groupDigits(rg, [3, 2, 2, 2]) : '');
+            }
+
+            if (digits.indexOf('237') === 0 && digits.length >= 6) {
+                return '+237 ' + groupDigits(digits.slice(3, 12), [3, 2, 2, 2]);
+            }
+            return '+237 ' + groupDigits(digits.slice(0, 9), [3, 2, 2, 2]);
+        }
+
+        function isPhoneField(el) {
+            if (!el || el.tagName !== 'INPUT') return false;
+            if (el.hasAttribute('data-no-phone-format')) return false;
+            var t = (el.getAttribute('type') || 'text').toLowerCase();
+            if (['email','password','hidden','search','number','date','time','file','checkbox','radio'].indexOf(t) !== -1) return false;
+            if (t === 'tel' || el.hasAttribute('data-phone-format')) return true;
+            var hay = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '')).toLowerCase();
+            return /(phone|t[eé]l[eé]?phone|whatsapp|mobile|\+237|6xx)/i.test(hay);
+        }
+
+        document.addEventListener('input', function (e) {
+            var el = e.target;
+            if (!isPhoneField(el)) return;
+            var isDel = e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward';
+            var formatted = formatPhone(el.value, isDel);
+            if (formatted !== el.value) el.value = formatted;
+        }, true);
+
+        document.addEventListener('blur', function (e) {
+            var el = e.target;
+            if (!isPhoneField(el) || !el.value) return;
+            var formatted = formatPhone(el.value, false);
+            if (formatted !== el.value) el.value = formatted;
+        }, true);
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('input').forEach(function (el) {
+                if (isPhoneField(el) && el.value && /^\+?\d[\d\s\-]{7,}$/.test(el.value.trim())) {
+                    el.value = formatPhone(el.value, false);
+                }
+            });
+        });
+    })();
+    </script>
 </body>
 
 </html>

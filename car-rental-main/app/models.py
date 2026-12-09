@@ -280,12 +280,33 @@ class Bus(db.Model):
     # Division & Release Information
     division = db.Column(db.String(50), default='LOCATION') # 'LOCATION' or '3MCONSULTING'
     release_date = db.Column(db.String(30), nullable=True) # Année / Date de mise en circulation
+
+    # Vehicle Photos
+    image_url = db.Column(db.String(500), nullable=True) # Photo principale du véhicule
+    photos_json = db.Column(db.Text, nullable=True) # Galerie JSON des photos supplémentaires
     
     # Belongs to an agency
     agency_id = db.Column(db.Integer, db.ForeignKey('agency.id'), nullable=False)
     
     # Relationships
     trips = db.relationship('Trip', backref='bus', lazy='dynamic', cascade="all, delete-orphan")
+
+    @property
+    def photo_list(self):
+        import json as _json
+        urls = []
+        if self.image_url:
+            urls.append(self.image_url)
+        if self.photos_json:
+            try:
+                parsed = _json.loads(self.photos_json)
+                if isinstance(parsed, list):
+                    for u in parsed:
+                        if isinstance(u, str) and u.strip() and u.strip() not in urls:
+                            urls.append(u.strip())
+            except Exception:
+                pass
+        return urls
 
     def __repr__(self):
         return f'<Bus {self.bus_number} - {self.model}>'

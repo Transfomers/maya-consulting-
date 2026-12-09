@@ -4,6 +4,9 @@ import App from "./App";
 import { BrowserRouter } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
+import { installGlobalPhoneFormatter } from "./utils/phoneFormat";
+
+installGlobalPhoneFormatter();
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(

@@ -25,7 +25,7 @@
                     </a>
                 </div>
                 
-                <form method="POST" class="needs-validation" novalidate id="vehicleForm">
+                <form method="POST" enctype="multipart/form-data" class="needs-validation" novalidate id="vehicleForm">
                     <!-- Section 1 : Pôle / Division 3M SERVICES -->
                     <div class="mb-4 p-3 rounded-3 border" style="background: #fafbfc; border-color: #eaecf0;">
                         <label class="form-label fw-bold text-dark d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
@@ -241,6 +241,39 @@
                             <textarea class="form-control" id="maintenance_notes" name="maintenance_notes" rows="2" placeholder="Détails techniques : vidange, révision générale, climatisation, pneus, kilométrage..."></textarea>
                         </div>
 
+                        <!-- Photos du Véhicule -->
+                        <div class="col-12 col-md-12">
+                            <div class="p-3 rounded-3 border" style="background: #f8fafc; border-color: #e2e8f0 !important;">
+                                <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+                                    <label class="form-label fw-bold text-dark mb-0">
+                                        <i class="bi bi-camera-fill text-danger me-1"></i> Photos du Véhicule
+                                    </label>
+                                    <small class="text-muted">JPG, PNG, WEBP — affichées sur la flotte admin et le site client</small>
+                                </div>
+                                <div class="row g-3 align-items-start">
+                                    <div class="col-12 col-md-6">
+                                        <label for="vehicle_photo" class="form-label small fw-semibold text-dark">
+                                            Photo principale (couverture)
+                                        </label>
+                                        <input type="file" class="form-control form-control-sm" id="vehicle_photo"
+                                            name="vehicle_photo" accept="image/*">
+                                        <div id="mainPhotoPreviewWrap" class="mt-2 d-none">
+                                            <img id="mainPhotoPreview" src="" alt="Aperçu photo principale"
+                                                style="width: 100%; max-height: 170px; object-fit: cover; border-radius: 10px; border: 1px solid #d0d5dd;">
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="vehicle_gallery_photos" class="form-label small fw-semibold text-dark">
+                                            Photos supplémentaires / angles & intérieur <span class="text-muted fw-normal">(Optionnel)</span>
+                                        </label>
+                                        <input type="file" class="form-control form-control-sm" id="vehicle_gallery_photos"
+                                            name="vehicle_gallery_photos" accept="image/*" multiple>
+                                        <div id="galleryPreviewWrap" class="d-flex flex-wrap gap-2 mt-2"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Offres & Promotions VIP -->
                         <div class="col-12 col-md-12">
                             <div class="p-3 rounded-3 border" style="background: #fff8f5; border-color: #ffd4c9 !important;">
@@ -387,6 +420,33 @@ document.addEventListener('DOMContentLoaded', function() {
         
         agencySelect.addEventListener('change', filterDrivers);
         filterDrivers();
+    }
+
+    // Vehicle photo live previews
+    const mainPhotoInput = document.getElementById('vehicle_photo');
+    const mainPhotoWrap = document.getElementById('mainPhotoPreviewWrap');
+    const mainPhotoImg = document.getElementById('mainPhotoPreview');
+    if (mainPhotoInput && mainPhotoWrap && mainPhotoImg) {
+        mainPhotoInput.addEventListener('change', function() {
+            const f = this.files && this.files[0];
+            if (!f) { mainPhotoWrap.classList.add('d-none'); return; }
+            mainPhotoImg.src = URL.createObjectURL(f);
+            mainPhotoWrap.classList.remove('d-none');
+        });
+    }
+    const galInput = document.getElementById('vehicle_gallery_photos');
+    const galWrap = document.getElementById('galleryPreviewWrap');
+    if (galInput && galWrap) {
+        galInput.addEventListener('change', function() {
+            galWrap.innerHTML = '';
+            Array.from(this.files || []).forEach(f => {
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(f);
+                img.alt = f.name;
+                img.style.cssText = 'width:76px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #d0d5dd;';
+                galWrap.appendChild(img);
+            });
+        });
     }
 });
 </script>
