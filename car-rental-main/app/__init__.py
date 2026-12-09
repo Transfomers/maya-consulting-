@@ -306,6 +306,8 @@ def create_app():
             from app.services.test_data import ensure_test_flag_columns
             ensure_test_flag_columns()   # avant toute requête sur ces tables
             ensure_mission_schema()
+            from app.routes.admin import _ensure_bus_photo_columns
+            _ensure_bus_photo_columns()
             ensure_property_schema()
             ensure_contract_schema()
             ensure_invoice_schema()
